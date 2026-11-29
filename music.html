@@ -63,6 +63,8 @@
     li .idx svg { width: 16px; height: 16px; stroke-width: 3; }
     li .name { flex: 1; font-size: 0.9rem; word-break: break-all; cursor: pointer; }
     li .size { font-size: 0.7rem; color: var(--ink-3); flex-shrink: 0; }
+    li .trunc { flex-shrink: 0; width: 18px; height: 18px; border-radius: 50%; background: #e5484d; color: #fff; font-size: 0.72rem; font-weight: 800; line-height: 18px; text-align: center; }
+    li .truncTxt { color: #e5484d; font-weight: 600; }
     li .del { border-radius: 8px; width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; color: var(--ink-3); background: transparent; border-color: transparent; flex-shrink: 0; }
     li .del svg { width: 16px; height: 16px; }
     .sync { font-size: 0.75rem; color: var(--ink-2); margin-top: 0.75rem; display: flex; align-items: center; gap: 0.35rem; word-break: break-all; }
@@ -266,6 +268,23 @@
   }
   function label(t) { return titles[t.id] || t.title || clean(t.name) }
 
+  // ── 끝이 잘린 파일 표시: 곡이 파일 안에 적힌 길이보다 1초 이상 일찍 끝나면 빨간 느낌표로 알려준다 ──
+  var TRUNC_KEY = 'okay-music-trunc'
+  var trunc = {}
+  try { trunc = JSON.parse(localStorage.getItem(TRUNC_KEY) || '{}') || {} } catch (e) { trunc = {} }
+  function saveTrunc() { try { localStorage.setItem(TRUNC_KEY, JSON.stringify(trunc)) } catch (e) {} }
+  function tkey(t) { return t.remote ? t.rid : ((typeof remoteMap === 'object' && remoteMap && remoteMap[t.id]) || ('l:' + t.id)) }
+  function checkTrunc() {
+    var t = tracks[cur], d = audio.duration, c = audio.currentTime
+    if (!t || !isFinite(d) || d <= 0 || !isFinite(c)) return
+    var k = tkey(t)
+    if (c < d - 1) {
+      var lack = Math.round(d - c)
+      trunc[k] = lack; saveTrunc(); render()
+      setSync('⚠ "' + label(t) + '" 은(는) 끝이 약 ' + lack + '초 잘린 파일 같아요. 다시 받아서 넣어 주세요')
+    } else if (trunc[k]) { delete trunc[k]; saveTrunc(); render() }   // 끝까지 잘 재생되면 표시 해제
+  }
+
   // ── 다운로드: 기기에 저장된 곡은 그대로, 클라우드 곡은 받아와서 mp3(원래 확장자)로 저장 ──
   async function downloadTrack(i) {
     var t = tracks[i]; if (!t) return
@@ -304,8 +323,10 @@
     tracks.forEach(function (t, i) {
       var li = document.createElement('li')
       if (i === cur) li.className = 'cur'
+      var tr = trunc[tkey(t)]
       li.innerHTML = '<button class="grip" title="꾹 눌러서 순서 바꾸기" aria-label="순서 바꾸기">' + ic('grip') + '</button><span class="idx">' + (i === cur && !audio.paused ? ic('eq') : (i + 1)) + '</span>' +
-        '<span class="name"></span><span class="size">' + (t.size ? mb(t.size) : '') + (t.remote ? ' · 클라우드' : '') + (badUp[t.id] ? ' · ⚠ 업로드 실패' : '') + '</span>' +
+        (tr ? '<span class="trunc" title="끝이 약 ' + tr + '초 잘린 파일이에요">!</span>' : '') +
+        '<span class="name"></span><span class="size">' + (t.size ? mb(t.size) : '') + (t.remote ? ' · 클라우드' : '') + (badUp[t.id] ? ' · ⚠ 업로드 실패' : '') + (tr ? ' · <span class="truncTxt">끝 ' + tr + '초 잘림</span>' : '') + '</span>' +
         '<button class="del dl" title="다운로드" aria-label="다운로드">' + ic('download') + '</button>' +
         '<button class="del ren" title="이름 수정" aria-label="이름 수정">' + ic('edit') + '</button>' +
         '<button class="del rm" title="삭제" aria-label="삭제">' + ic('close') + '</button>'
@@ -470,7 +491,7 @@
     if (audio.paused) audio.play(); else audio.pause()
   }
 
-  audio.addEventListener('ended', function () { next(true) })
+  audio.addEventListener('ended', function () { checkTrunc(); next(true) })
   audio.addEventListener('play', function () { updateNow(); render() })
   audio.addEventListener('pause', function () { updateNow(); render() })
   audio.addEventListener('timeupdate', function () {
@@ -502,6 +523,7 @@
     if (cur === -1) return
     var tt = tracks[cur], code = audio.error ? audio.error.code : '?', pos = fmt(audio.currentTime) + ' / ' + fmt(audio.duration)
     if (tryRecover()) { setSync('"' + (tt ? label(tt) : '') + '" 재생 오류(코드 ' + code + ', ' + pos + ') · 그 부분을 건너뛰고 이어서 재생해요'); return }
+    checkTrunc()
     errStreak++
     if (errStreak >= tracks.length) { errStreak = 0; alert('재생할 수 없는 파일이에요. 삭제 후 다시 추가해주세요.'); return }
     next(true)
@@ -578,6 +600,7 @@
   function removeTrack(i) {
     var t = tracks[i]
     if (!t || !confirm('"' + label(t) + '" 삭제할까요?')) return
+    delete trunc[tkey(t)]; saveTrunc()
     var rid = t.remote ? t.rid : remoteMap[t.id]
     if (t.remote) { ghost = ghost.filter(function (g) { return g.rid !== t.rid }); saveGhost() }
     if (rid) { pending.push(rid); savePending(); delete remoteMap[t.id]; saveMap() }
