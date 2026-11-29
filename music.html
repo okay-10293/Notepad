@@ -173,6 +173,7 @@
     pause:   ['fl', '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>'],
     repeat:  ['st', '<path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/>'],
     repeat1: ['st', '<path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/><path d="M11 10h1.5v4"/>'],
+    download:['st', '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>'],
     edit:    ['st', '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'],
     close:   ['st', '<path d="M18 6 6 18M6 6l12 12"/>'],
     eq:      ['st', '<path d="M5 20V10M12 20V4M19 20v-7"/>'],
@@ -198,9 +199,7 @@
   var repeat = 'all'       // 'off' | 'all' | 'one'
   var played = {}          // 셔플 + 전체 반복: 이번 바퀴에 이미 들은 곡 (모든 곡을 한 번씩 듣게 한다)
   function resetBag() { played = {}; if (tracks[cur]) played[tracks[cur].id] = 1 }
-  var order = [], pos = -1 // 실제로 재생한 순서(곡 id)와 그 안에서의 현재 위치 — 셔플 중 이전/다음 곡 버튼이 이걸 따라 오간다
-  function idxOf(id) { for (var k = 0; k < tracks.length; k++) if (tracks[k].id === id) return k; return -1 }
-  function resetOrder() { order = tracks[cur] ? [tracks[cur].id] : []; pos = order.length - 1 }
+  var hist = []            // 실제로 들은 순서 (곡 id) — 셔플 중 '이전 곡'이 바로 전에 들은 곡으로 가게 한다
   var objUrl = null
   var db = null
 
@@ -267,6 +266,31 @@
   }
   function label(t) { return titles[t.id] || t.title || clean(t.name) }
 
+  // ── 다운로드: 기기에 저장된 곡은 그대로, 클라우드 곡은 받아와서 mp3(원래 확장자)로 저장 ──
+  async function downloadTrack(i) {
+    var t = tracks[i]; if (!t) return
+    try {
+      var blob = t.blob
+      if (!blob) {
+        var url = remoteUrl(t)
+        if (!url) { setSync(navigator.onLine ? '연결 중이에요. 잠시 후 다시 눌러 주세요' : '오프라인이라 아직 기기에 저장되지 않은 곡은 받을 수 없어요'); return }
+        setSync('"' + label(t) + '" 받는 중…')
+        var r = await fetch(url)
+        if (!r.ok) throw new Error('HTTP ' + r.status)
+        blob = await r.blob()
+      }
+      var m = /\.[a-z0-9]{2,5}$/i.exec(t.name || '')
+      var fn = (label(t) || 'music').replace(/[\\/:*?"<>|]/g, '_').replace(/\.[a-z0-9]{2,5}$/i, '') + (m ? m[0].toLowerCase() : '.mp3')
+      var u = URL.createObjectURL(blob), a = document.createElement('a')
+      a.href = u; a.download = fn; a.style.display = 'none'
+      document.body.appendChild(a); a.click()
+      setTimeout(function () { URL.revokeObjectURL(u); a.remove() }, 4000)
+      setSync('')
+    } catch (e) {
+      setSync('"' + label(t) + '" 다운로드에 실패했어요 (' + (e && e.message ? e.message : e) + ')')
+    }
+  }
+
   // ── 목록 렌더 ──
   var dragging = false
   var badUp = {}   // 올리지 못한 곡 id → 이유 (목록에 표시)
@@ -282,13 +306,15 @@
       if (i === cur) li.className = 'cur'
       li.innerHTML = '<button class="grip" title="꾹 눌러서 순서 바꾸기" aria-label="순서 바꾸기">' + ic('grip') + '</button><span class="idx">' + (i === cur && !audio.paused ? ic('eq') : (i + 1)) + '</span>' +
         '<span class="name"></span><span class="size">' + (t.size ? mb(t.size) : '') + (t.remote ? ' · 클라우드' : '') + (badUp[t.id] ? ' · ⚠ 업로드 실패' : '') + '</span>' +
+        '<button class="del dl" title="다운로드" aria-label="다운로드">' + ic('download') + '</button>' +
         '<button class="del ren" title="이름 수정" aria-label="이름 수정">' + ic('edit') + '</button>' +
-        '<button class="del" title="삭제" aria-label="삭제">' + ic('close') + '</button>'
+        '<button class="del rm" title="삭제" aria-label="삭제">' + ic('close') + '</button>'
       li.querySelector('.name').textContent = label(t)
       if (badUp[t.id]) li.title = badUp[t.id]
       li.querySelector('.name').onclick = function () { skipN = 0; play(i) }
       li.querySelector('.ren').onclick = function () { renameTrack(i) }
-      li.querySelectorAll('.del')[1].onclick = function () { removeTrack(i) }
+      li.querySelector('.dl').onclick = function () { downloadTrack(i) }
+      li.querySelector('.rm').onclick = function () { removeTrack(i) }
       bindDrag(li.querySelector('.grip'), li, i)
       ul.appendChild(li)
     })
@@ -380,8 +406,9 @@
   }
 
   // ── 재생 제어 ──
-  function play(i, nav) {   // nav: 기록 안에서 이전/다음으로 이동하는 경우 (순서 목록을 건드리지 않는다)
+  function play(i, fromPrev) {
     if (i < 0 || i >= tracks.length) return
+    if (!fromPrev && cur !== -1 && tracks[cur] && cur !== i) { hist.push(tracks[cur].id); if (hist.length > 300) hist.shift() }
     var t = tracks[i], src = t.blob ? '' : remoteUrl(t)
     if (!t.blob && !src) {
       cur = i; updateNow(); render()
@@ -391,12 +418,6 @@
     }
     cur = i
     played[t.id] = 1
-    if (!nav) {
-      if (pos < order.length - 1) order.length = pos + 1   // 기록 중간에서 새 곡을 고르면 그 뒤 기록은 버림
-      if (order[order.length - 1] !== t.id) order.push(t.id)
-      if (order.length > 300) order.shift()
-      pos = order.length - 1
-    }
     addRecent({ t: 'music', key: 'music', title: label(t), url: '/music.html' }, uid)
     if (objUrl) { URL.revokeObjectURL(objUrl); objUrl = null }
     if (t.blob) { objUrl = URL.createObjectURL(t.blob); audio.src = objUrl } else { audio.src = src }
@@ -408,8 +429,8 @@
   function nextIndex(auto) {
     if (!tracks.length) return -1
     if (shuffle && tracks.length > 1) {
-      if (repeat !== 'off') {
-        // 반복 켬(전체/한 곡) + 셔플: 아직 안 들은 곡 중에서만 뽑고, 모두 들으면 새로 섞어서 다음 바퀴 시작
+      if (repeat === 'all') {
+        // 전체 반복 + 셔플: 아직 안 들은 곡 중에서만 뽑고, 모두 들으면 새로 섞어서 다음 바퀴 시작
         var left = []
         tracks.forEach(function (t, k) { if (!played[t.id] && k !== cur) left.push(k) })
         if (!left.length) { resetBag(); tracks.forEach(function (t, k) { if (k !== cur) left.push(k) }) }
@@ -427,14 +448,6 @@
     return n2
   }
   function next(auto) {
-    if (shuffle) {
-      // 이전 곡으로 되돌아간 상태면, 새로 뽑지 않고 원래 들었던 순서대로 앞으로 간다
-      while (pos < order.length - 1) {
-        var fi = idxOf(order[pos + 1])
-        if (fi !== -1) { pos++; play(fi, true); return }
-        order.splice(pos + 1, 1)   // 삭제된 곡
-      }
-    }
     var n = nextIndex(auto)
     if (n === -1) { audio.pause(); audio.currentTime = 0; updateNow(); render(); return }
     play(n)
@@ -443,15 +456,14 @@
     if (audio.currentTime > 3) { audio.currentTime = 0; return }
     if (!tracks.length) return
     if (shuffle) {
-      // 셔플 중에는 실제로 들은 순서대로 되돌아가고, 들은 곡 목록(played)은 그대로 둔다
-      while (pos > 0) {
-        var pi = idxOf(order[pos - 1])
-        if (pi !== -1) { pos--; play(pi, true); return }
-        order.splice(pos - 1, 1); pos--   // 삭제된 곡
+      // 셔플 중에는 랜덤이 아니라 바로 전에 들은 곡으로 돌아간다
+      while (hist.length) {
+        var pid = hist.pop(), pi = -1
+        tracks.forEach(function (t, k) { if (t.id === pid) pi = k })
+        if (pi !== -1 && pi !== cur) { play(pi, true); return }
       }
-      if (order.length > 1 || cur !== -1) { audio.currentTime = 0; return }   // 더 이전 기록이 없으면 처음으로
     }
-    play(cur <= 0 ? tracks.length - 1 : cur - 1)
+    play(cur <= 0 ? tracks.length - 1 : cur - 1, true)
   }
   function toggle() {
     if (cur === -1) { if (tracks.length) play(0); return }
@@ -505,11 +517,12 @@
   $('btnPrev').onclick = prev
   $('btnShuffle').onclick = function () {
     shuffle = !shuffle
-    resetBag(); resetOrder()
+    resetBag(); hist = []
     this.classList.toggle('on', shuffle)
   }
   $('btnRepeat').onclick = function () {
     repeat = repeat === 'all' ? 'one' : repeat === 'one' ? 'off' : 'all'
+    resetBag()
     audio.loop = (repeat === 'one')
     this.innerHTML = ic(repeat === 'one' ? 'repeat1' : 'repeat')
     this.classList.toggle('on', repeat !== 'off')
