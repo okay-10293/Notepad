@@ -401,16 +401,16 @@
   function nextIndex(auto) {
     if (!tracks.length) return -1
     if (shuffle && tracks.length > 1) {
-      // 셔플: 반복 모드와 상관없이 아직 안 들은 곡 중에서만 뽑는다
-      var left = []
-      tracks.forEach(function (t, k) { if (!played[t.id] && k !== cur) left.push(k) })
-      if (!left.length) {
-        // 전부 들었음: 반복 끔이면 자동 재생은 여기서 정지, 아니면 새로 섞어서 다음 바퀴 시작
-        if (repeat === 'off' && auto) return -1
-        resetBag(); hist = []
-        tracks.forEach(function (t, k) { if (k !== cur) left.push(k) })
+      if (repeat !== 'off') {
+        // 반복 켬(전체/한 곡) + 셔플: 아직 안 들은 곡 중에서만 뽑고, 모두 들으면 새로 섞어서 다음 바퀴 시작
+        var left = []
+        tracks.forEach(function (t, k) { if (!played[t.id] && k !== cur) left.push(k) })
+        if (!left.length) { resetBag(); hist = []; tracks.forEach(function (t, k) { if (k !== cur) left.push(k) }) }
+        return left[Math.floor(Math.random() * left.length)]
       }
-      return left[Math.floor(Math.random() * left.length)]
+      // 반복 끔 + 셔플: 그냥 무작위 (같은 곡이 다시 나올 수 있음, 바로 직전 곡만 제외)
+      var n; do { n = Math.floor(Math.random() * tracks.length) } while (n === cur)
+      return n
     }
     var n2 = cur + 1
     if (n2 >= tracks.length) {
