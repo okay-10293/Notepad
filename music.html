@@ -198,6 +198,7 @@
   var repeat = 'all'       // 'off' | 'all' | 'one'
   var played = {}          // 셔플 + 전체 반복: 이번 바퀴에 이미 들은 곡 (모든 곡을 한 번씩 듣게 한다)
   function resetBag() { played = {}; if (tracks[cur]) played[tracks[cur].id] = 1 }
+  var hist = []            // 셔플 중 실제로 들은 순서 (곡 id) — 이전 곡 버튼이 이걸 따라 되돌아간다
   var objUrl = null
   var db = null
 
@@ -377,8 +378,9 @@
   }
 
   // ── 재생 제어 ──
-  function play(i) {
+  function play(i, fromPrev) {
     if (i < 0 || i >= tracks.length) return
+    if (!fromPrev && cur !== -1 && tracks[cur] && cur !== i) { hist.push(tracks[cur].id); if (hist.length > 300) hist.shift() }
     var t = tracks[i], src = t.blob ? '' : remoteUrl(t)
     if (!t.blob && !src) {
       cur = i; updateNow(); render()
@@ -399,16 +401,16 @@
   function nextIndex(auto) {
     if (!tracks.length) return -1
     if (shuffle && tracks.length > 1) {
-      if (repeat === 'all') {
-        // 전체 반복 + 셔플: 아직 안 들은 곡 중에서만 뽑고, 모두 들으면 새로 섞어서 다음 바퀴 시작
-        var left = []
-        tracks.forEach(function (t, k) { if (!played[t.id] && k !== cur) left.push(k) })
-        if (!left.length) { resetBag(); tracks.forEach(function (t, k) { if (k !== cur) left.push(k) }) }
-        return left[Math.floor(Math.random() * left.length)]
+      // 셔플: 반복 모드와 상관없이 아직 안 들은 곡 중에서만 뽑는다
+      var left = []
+      tracks.forEach(function (t, k) { if (!played[t.id] && k !== cur) left.push(k) })
+      if (!left.length) {
+        // 전부 들었음: 반복 끔이면 자동 재생은 여기서 정지, 아니면 새로 섞어서 다음 바퀴 시작
+        if (repeat === 'off' && auto) return -1
+        resetBag(); hist = []
+        tracks.forEach(function (t, k) { if (k !== cur) left.push(k) })
       }
-      // 반복 끔 + 셔플: 그냥 무작위 (같은 곡이 다시 나올 수 있음, 바로 직전 곡만 제외)
-      var n; do { n = Math.floor(Math.random() * tracks.length) } while (n === cur)
-      return n
+      return left[Math.floor(Math.random() * left.length)]
     }
     var n2 = cur + 1
     if (n2 >= tracks.length) {
@@ -425,7 +427,15 @@
   function prev() {
     if (audio.currentTime > 3) { audio.currentTime = 0; return }
     if (!tracks.length) return
-    play(cur <= 0 ? tracks.length - 1 : cur - 1)
+    if (shuffle) {
+      // 셔플 중에는 실제로 들은 순서대로 되돌아가고, 들은 곡 목록(played)은 그대로 둔다
+      while (hist.length) {
+        var pid = hist.pop(), pi = -1
+        tracks.forEach(function (t, k) { if (t.id === pid) pi = k })
+        if (pi !== -1 && pi !== cur) { play(pi, true); return }
+      }
+    }
+    play(cur <= 0 ? tracks.length - 1 : cur - 1, true)
   }
   function toggle() {
     if (cur === -1) { if (tracks.length) play(0); return }
@@ -479,12 +489,11 @@
   $('btnPrev').onclick = prev
   $('btnShuffle').onclick = function () {
     shuffle = !shuffle
-    resetBag()
+    resetBag(); hist = []
     this.classList.toggle('on', shuffle)
   }
   $('btnRepeat').onclick = function () {
     repeat = repeat === 'all' ? 'one' : repeat === 'one' ? 'off' : 'all'
-    resetBag()
     audio.loop = (repeat === 'one')
     this.innerHTML = ic(repeat === 'one' ? 'repeat1' : 'repeat')
     this.classList.toggle('on', repeat !== 'off')
