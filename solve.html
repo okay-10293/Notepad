@@ -55,12 +55,12 @@
   <div id="login" class="card">로그인이 필요합니다. <a href="/?login=1" style="color:var(--ink);font-weight:700;">오케이 스튜디오에서 로그인</a>한 뒤 다시 열어 주세요. (홈 화면 앱은 사파리와 로그인이 따로입니다)</div>
 
   <div id="main" class="card" style="display:none">
-    <div class="drop" id="drop">사진 또는 PDF 선택 (최대 8쪽) · 여기에 끌어다 놓아도 됩니다<input id="pick" type="file" accept="image/*,application/pdf" multiple hidden /></div>
+    <div class="drop" id="drop">문제 사진 선택 (한 장만) · 여기에 끌어다 놓아도 됩니다<input id="pick" type="file" accept="image/*" hidden /></div>
     <div class="thumbs" id="thumbs"></div>
     <textarea id="memo" placeholder="요청 사항 (선택) 예: 3번과 5번만 풀어 줘, 풀이를 더 자세히"></textarea>
     <div class="row">
       <label><input type="radio" name="mode" value="fast" checked /> 빠른 풀이 (저렴)</label>
-      <label><input type="radio" name="mode" value="accurate" /> 정확한 풀이 (비용 약 20배)</label>
+      <label><input type="radio" name="mode" value="accurate" /> 정확한 풀이 (비용 약 20배 · 이과 문제는 이쪽 추천 · 1~2분 걸릴 수 있어요)</label>
     </div>
     <div class="row"><button class="btn btn-p" id="go" disabled>풀기</button><span id="left" style="color:var(--ink-3);font-size:0.82rem;"></span></div>
     <div id="msg"></div>
@@ -96,7 +96,7 @@
   const SB_URL = 'https://iksctrteeygnvfcsyjea.supabase.co'
   const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imlrc2N0cnRlZXlnbnZmY3N5amVhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA1OTExMTMsImV4cCI6MjA5NjE2NzExM30.DcsqSXHE4tu_B_vNX9UhGIYAt9CyMvNj3gzRS7T45hg'
   const $ = (id) => document.getElementById(id)
-  const MAX_PAGES = 8, MAX_B64 = 6000000, PDFJS = '3.11.174'
+  const MAX_PAGES = 1, MAX_B64 = 6000000, PDFJS = '3.11.174'
   const INK = '#1d3fd1'   // 파란 볼펜색
   let sb = null, session = null, files = [], lastText = '', outBlobs = [], outPdf = null, busy = false
 
@@ -170,14 +170,15 @@
 
   async function addFiles(list) {
     msg('')
-    for (const f of Array.from(list)) {
-      if (files.length >= MAX_PAGES) { msg('쪽은 최대 ' + MAX_PAGES + '개까지 올릴 수 있어요.', true); break }
-      try {
-        if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) { msg('PDF를 읽는 중…'); await addPdf(f); if ($('msg').className !== 'err') msg('') }
-        else if (f.type.startsWith('image/')) await addPhoto(f)
-        else msg('사진 또는 PDF만 올릴 수 있어요.', true)
-      } catch (e) { msg('파일을 읽지 못했어요: ' + f.name, true) }
-    }
+    const arr = Array.from(list)
+    const f = arr.find(x => x.type.startsWith('image/'))
+    if (!f) { if (arr.length) msg('사진만 올릴 수 있어요. (PDF는 지원하지 않아요)', true); return }
+    try {
+      // 한 장만 올릴 수 있으니, 새 사진을 고르면 기존 사진을 바꾼다
+      files.forEach(x => URL.revokeObjectURL(x.preview)); files = []
+      await addPhoto(f)
+      if (arr.length > 1) msg('사진은 한 장만 올릴 수 있어서 첫 번째 사진만 올렸어요.', true)
+    } catch (e) { msg('파일을 읽지 못했어요: ' + f.name, true) }
     renderThumbs()
   }
 
@@ -387,7 +388,7 @@
     if (!navigator.onLine) return msg('인터넷 연결이 필요해요.', true)
     const total = files.reduce((n, f) => n + f.data.length, 0)
     if (total > MAX_B64) return msg('파일이 너무 커요. 쪽 수를 줄여서 올려 주세요.', true)
-    busy = true; $('go').disabled = true; msg('풀이를 만드는 중… (보통 10~60초)')
+    busy = true; $('go').disabled = true; msg(document.querySelector('input[name=mode]:checked').value === 'accurate' ? '풀이를 만드는 중… (정확한 풀이는 1~2분 걸릴 수 있어요)' : '풀이를 만드는 중… (보통 10~60초)')
     $('result').style.display = 'none'; $('open').style.display = 'none'
     try {
       const { data: s } = await sb.auth.getSession(); session = s.session

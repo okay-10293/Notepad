@@ -16,9 +16,9 @@ const json = (o: unknown, status = 200) =>
 const MODELS: Record<string, string> = { fast: "claude-haiku-5-5", accurate: "claude-sonnet-5-5" };
 const USER_LIMIT = 5;      // 한 명이 하루에 풀 수 있는 횟수
 const GLOBAL_LIMIT = 20;   // 전체 사용자 합계(요금 폭주 방지)
-const MAX_FILES = 8;       // 이미지(쪽) 개수. PDF는 브라우저에서 쪽마다 이미지로 바꿔서 보낸다
+const MAX_FILES = 1;       // 사진은 한 장만 받는다
 const MAX_TOTAL_B64 = 6_000_000;  // base64 글자 수 합계 (약 4.5MB)
-const ALLOWED = ["image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf"];
+const ALLOWED = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
 const SYSTEM = [
   "당신은 학생의 문제 풀이를 도와주는 선생님입니다. 답변은 반드시 write_solutions 도구를 한 번 호출해서 제출하고, 도구 밖에는 글을 쓰지 않습니다.",
@@ -32,6 +32,7 @@ const SYSTEM = [
   "- 서술형·단답형처럼 답을 쓰는 칸(네모 상자, 밑줄 빈칸, 괄호, 그래프 틀 등)이 있는 문제는, 그 칸의 사각형을 x,y,w,h로 쓰고 kind를 answer_box로 하며 text에는 그 칸에 들어갈 답만 간결하게 씁니다(풀이 과정 제외). 답칸이 없는 문제의 풀이는 kind를 free로 합니다.",
   "- text는 노트 필기처럼 짧게 씁니다. 핵심 식과 계산만 줄바꿈(\\n)으로 나누어 쓰고 마지막 줄에 '정답: …'을 적습니다. 상자에 들어갈 만큼만 쓰고, 상자가 작으면 글을 줄입니다. 한 줄에 20글자 안팎이 읽기 좋습니다.",
   "- 수식은 일반 글자와 유니코드 수학 기호로 씁니다. 특수기호를 아끼지 말고 쓰세요: 적분 ∫, 합 ∑, 곱 ∏, 루트 √, 무한 ∞, 원주율 π, 그리스 문자 θ α β, 부등호 ≤ ≥ ≠ ≈, ± × ÷, 화살표 → ⇒ ⇔, ∴ ∵, 각도 °, 집합 ∈ ⊂ ∪ ∩. 거듭제곱과 아래첨자는 위첨자(², ³, ⁿ)·아래첨자(₀ ₁ ₂)로 씁니다. 정적분은 반드시 ∫₀² x² dx = [x³/3]₀² = 8/3 처럼 ∫와 위·아래 끝값(₀ ²)을 붙여 쓰고, 끝값이 복잡하면 ∫(0→2) x² dx 처럼 씁니다. '2~0' 같은 약식 표기로 적분을 대신하지 않습니다. 극한은 lim(x→0), 분수는 a/b(길면 (x+1)/(x−1)처럼 괄호로 묶기)로 씁니다. LaTeX 기호($, \\frac 등)는 쓰지 않습니다.",
+  "- 수학·물리·화학·생명과학·지구과학 같은 이과 문제는 정답을 쓰기 전에 계산을 한 번 더 검산하고, 문제에 주어진 조건·단위·부호·계수를 다시 확인합니다. 보기가 여러 개면 보기마다 따져 본 뒤 결론을 냅니다. 확실하지 않은 채로 정답을 단정하지 않습니다.",
   "- 글자나 그림이 흐려서 확신이 없는 부분은 추측한 내용 뒤에 '(확인 필요)'를 붙입니다.",
   "- summary에는 같은 풀이를 문제 번호 순서대로 조금 더 자세히 씁니다(인사말과 서론 없이).",
   "- 문제가 아닌 내용이면 items를 비우고 summary에 문제를 찾지 못했다고 짧게 씁니다.",
@@ -113,20 +114,24 @@ Deno.serve(async (req: Request) => {
     return json({ ok: true, bonus: Number(bonus), credits: Number(credits), message: `문제풀이 ${bonus}번이 추가됐어요.` });
   }
   const files = Array.isArray(body?.files) ? body.files : [];
-  if (!files.length || files.length > MAX_FILES) return json({ error: "bad_files", message: `파일은 1~${MAX_FILES}개까지 올릴 수 있어요.` }, 400);
+  if (!files.length || files.length > MAX_FILES) return json({ error: "bad_files", message: "사진은 한 장만 올릴 수 있어요." }, 400);
   let total = 0;
   for (const f of files) {
-    if (!f || typeof f.data !== "string" || !ALLOWED.includes(f.type)) return json({ error: "bad_files", message: "사진(JPG/PNG/WEBP) 또는 PDF만 올릴 수 있어요." }, 400);
+    if (!f || typeof f.data !== "string" || !ALLOWED.includes(f.type)) return json({ error: "bad_files", message: "사진(JPG/PNG/WEBP)만 올릴 수 있어요." }, 400);
     total += f.data.length;
   }
-  if (total > MAX_TOTAL_B64) return json({ error: "too_large", message: "파일이 너무 커요. 사진은 줄여서, PDF는 페이지를 나눠서 올려 주세요." }, 413);
+  if (total > MAX_TOTAL_B64) return json({ error: "too_large", message: "사진이 너무 커요. 사진 크기를 줄여서 올려 주세요." }, 413);
   const mode = body?.mode === "accurate" ? "accurate" : "fast";
   const model = MODELS[mode];
-  // 모델마다 요청 옵션이 다르다(둘 다 400 로그로 확인):
-  // - "생각 끄기": Haiku는 disabled, Sonnet은 disabled를 거부하고 between_tools를 요구한다.
-  // - 도구 강제 호출(tool_choice type=tool)은 Sonnet이 지원하지 않는다 → auto로 두고, 시스템 프롬프트로 write_solutions 호출을 지시한다.
-  const THINK_OFF: Record<string, { type: string }> = { fast: { type: "disabled" }, accurate: { type: "between_tools" } };
+  // 모델마다 요청 옵션이 다르다:
+  // - 빠른 풀이(Haiku): 생각을 끄고 write_solutions 도구 호출을 강제한다(빠르고 저렴).
+  // - 정확한 풀이(Sonnet 5.5): 적응형 생각(adaptive)을 켜고 effort=high로 깊이 풀게 한다. 이과 문제 정확도를 위한 설정.
+  //   (Sonnet 5.5는 적응형 생각 + 도구 강제 호출 조합이 400이라 tool_choice는 auto, 시스템 프롬프트로 write_solutions 호출을 지시한다.)
+  //   생각에 쓰는 토큰도 max_tokens에 포함되므로 정확한 풀이는 max_tokens를 넉넉히(16000) 준다.
+  const THINKING: Record<string, { type: string }> = { fast: { type: "disabled" }, accurate: { type: "adaptive" } };
   const TOOL_CHOICE: Record<string, { type: string; name?: string }> = { fast: { type: "tool", name: "write_solutions" }, accurate: { type: "auto" } };
+  const MAX_TOKENS: Record<string, number> = { fast: 8000, accurate: 16000 };
+  const EXTRA: Record<string, Record<string, unknown>> = { fast: {}, accurate: { output_config: { effort: "high" } } };
   const note = typeof body?.note === "string" ? body.note.slice(0, 500) : "";
 
   const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
@@ -150,15 +155,15 @@ Deno.serve(async (req: Request) => {
   content.push({ type: "text", text: (note ? `풀이 요청 사항: ${note}\n` : "첨부한 문제를 모두 풀어 주세요.\n") + `이미지는 모두 ${files.length}장입니다.` });
 
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 110_000);
+  const timer = setTimeout(() => ctrl.abort(), 140_000);   // 정확한 풀이는 생각 시간이 더해져 오래 걸릴 수 있다(함수 최대 실행 시간 150초 안쪽)
   try {
-    // thinking을 끈다: 응답이 16~17초 걸리고 비어 있던 원인이 "생각하는 데 토큰을 다 써서 글이 안 나온 것"일 것으로 추정(미확인).
-    // 그래도 비면 아래 "empty answer" 로그/응답의 stop_reason, blocks 값으로 실제 원인을 확인한다.
+    // 빠른 풀이는 생각을 끈다(예전에 응답이 비던 원인이 "생각에 토큰을 다 써서 글이 안 나온 것"일 것으로 추정했지만 미확인).
+    // 정확한 풀이는 생각을 켜되 max_tokens를 늘려 풀이 쓸 자리를 남긴다. 그래도 비면 아래 "empty answer" 로그/응답의 stop_reason, blocks 값으로 실제 원인을 확인한다.
     // 필기 위치와 글은 도구 호출(write_solutions)로 받는다 → 항상 정해진 JSON 모양으로 온다.
     const call = () => fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model, max_tokens: 8000, thinking: THINK_OFF[mode], system: SYSTEM, tools: [TOOL], tool_choice: TOOL_CHOICE[mode], messages: [{ role: "user", content }] }),
+      body: JSON.stringify({ model, max_tokens: MAX_TOKENS[mode], thinking: THINKING[mode], ...EXTRA[mode], system: SYSTEM, tools: [TOOL], tool_choice: TOOL_CHOICE[mode], messages: [{ role: "user", content }] }),
       signal: ctrl.signal,
     });
     let r = await call();
