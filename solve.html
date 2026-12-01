@@ -108,7 +108,38 @@
   // 한 쪽(캔버스)을 JPEG로 줄여서 목록에 넣는다. 서버가 보는 그림 = 나중에 필기를 얹는 그림이라서 좌표가 어긋나지 않는다.
   async function pushCanvas(c, name) {
     const b = await toBlob(c, 0.85)
-    files.push({ type: 'image/jpeg', data: await readB64(b), preview: URL.createObjectURL(b), name })
+    // AI에게는 좌표 격자를 그린 복사본을 보낸다(글자 위치를 감으로 찍지 않고 격자 숫자를 읽어서 좌표를 정하게 한다). 화면과 결과에는 원본(preview)을 쓴다.
+    const gb = await toBlob(drawGrid(c), 0.85)
+    files.push({ type: 'image/jpeg', data: await readB64(gb), preview: URL.createObjectURL(b), name })
+  }
+
+  // 0~1000 좌표 기준 격자: 100마다 굵은 선+숫자, 50마다 가는 선. 문제 글자를 가리지 않게 얇고 반투명하게 그린다.
+  function drawGrid(src) {
+    const W = src.width, H = src.height
+    const c = document.createElement('canvas'); c.width = W; c.height = H
+    const x = c.getContext('2d'); x.drawImage(src, 0, 0)
+    const fs = Math.max(11, Math.round(Math.min(W, H) / 70))
+    x.font = '600 ' + fs + 'px sans-serif'; x.textBaseline = 'top'
+    for (let v = 0; v <= 1000; v += 50) {
+      const major = v % 100 === 0
+      x.lineWidth = major ? 1.2 : 0.6
+      x.strokeStyle = major ? 'rgba(230,40,40,0.55)' : 'rgba(230,40,40,0.28)'
+      const px = Math.round(v / 1000 * (W - 1)) + 0.5, py = Math.round(v / 1000 * (H - 1)) + 0.5
+      x.beginPath(); x.moveTo(px, 0); x.lineTo(px, H); x.stroke()
+      x.beginPath(); x.moveTo(0, py); x.lineTo(W, py); x.stroke()
+    }
+    // 숫자 라벨: 위·아래 가장자리에 x값, 왼쪽·오른쪽 가장자리에 y값 (흰 바탕으로 읽기 쉽게)
+    const tag = (t, tx, ty) => {
+      const w = x.measureText(t).width + 4
+      x.fillStyle = 'rgba(255,255,255,0.85)'; x.fillRect(tx, ty, w, fs + 2)
+      x.fillStyle = 'rgb(200,20,20)'; x.fillText(t, tx + 2, ty + 1)
+    }
+    for (let v = 100; v <= 900; v += 100) {
+      const px = Math.round(v / 1000 * (W - 1)), py = Math.round(v / 1000 * (H - 1))
+      tag(String(v), px + 2, 0); tag(String(v), px + 2, H - fs - 2)
+      tag(String(v), 0, py + 2); tag(String(v), W - (x.measureText(String(v)).width + 4), py + 2)
+    }
+    return c
   }
 
   // 사진은 가로·세로 1600px 이내로 줄인다 (전송량과 AI 입력 비용이 줄어든다)
