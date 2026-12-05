@@ -510,6 +510,25 @@
     if (audio.paused) resume(); else audio.pause()
   }
 
+  // ── 저장 공간 보호 ──
+  // iOS는 저장 공간이 모자라거나 오래 안 쓰면 웹앱 데이터(저장해 둔 곡)를 통째로 비울 수 있다. 그러면 열 때마다 곡을 처음부터 다시 받게 된다.
+  // 'persistent' 저장을 요청하면 비우는 대상에서 빠진다. 홈 화면에 추가한 앱이면 보통 허락된다. (예전에는 곡을 추가할 때만 요청했다)
+  var evictedNote = false
+  function guardStorage() {
+    try {
+      if (navigator.storage && navigator.storage.persist) {
+        navigator.storage.persisted().then(function (p) { return p || navigator.storage.persist() })
+          .then(function (ok) { lsSet('okay-music-persist', ok ? 1 : 0) }).catch(function () {})
+      }
+      // 지난번에 기기에 곡이 있었는데 지금은 하나도 없으면 → 저장소가 비워진 것 (직접 다 지운 경우는 아래 rememberHave가 0으로 기록해 둔다)
+      var have = tracks.filter(function (t) { return !t.remote }).length
+      if (lsGet('okay-music-had', 0) > 0 && have === 0) { evictedNote = true; lsSet('okay-music-evicted', Date.now()) }
+    } catch (e) {}
+  }
+  function rememberHave() { try { lsSet('okay-music-had', tracks.filter(function (t) { return !t.remote }).length) } catch (e) {} }
+  window.addEventListener('pagehide', rememberHave)
+  document.addEventListener('visibilitychange', function () { if (document.hidden) rememberHave() })
+
   // ── 마지막으로 듣던 곡 기억: 곡 키(서버 파일명 또는 'l:번호')와 재생 위치(초)를 저장해 두고, 다시 열면 그 곡을 준비해 둔다 ──
   // (브라우저 정책상 열자마자 소리가 저절로 나오게는 못 한다. 재생 버튼을 누르면 멈춘 위치부터 이어서 나온다.)
   var LAST_KEY = 'okay-music-last', lastDone = false, pendingSeek = null, lastSavedAt = 0
@@ -919,7 +938,7 @@
       while ($('ac').checked && navigator.onLine) {
         var g = ghost.filter(function (x) { return !skipped[x.rid] && curId() !== x.id })[0]
         if (!g) break
-        setSync('기기에 저장 중 · 남은 ' + ghost.length + '곡', true)
+        setSync((evictedNote ? 'iOS가 저장 공간을 비워서 다시 받는 중 · ' : '기기에 저장 중 · ') + '남은 ' + ghost.length + '곡', true)
         var dl = await bk.download(prefix + '/' + g.rid)
         if (dl.error || !dl.data) { skipped[g.rid] = 1; continue }
         var info = ridName(g.rid), blob = new Blob([dl.data], { type: MIME[info.ext] || 'audio/mpeg' }), idb = curId()
@@ -978,6 +997,7 @@
 
   // ── 시작 ──
   openDB().then(function (d) { db = d; return loadAll() }).then(function () {
+    guardStorage()
     render(); updateNow(); restoreLast()
     // 클라우드에만 있는 곡이었다면 동기화가 끝난 뒤 한 번 더 시도한다
     Promise.resolve(initSync()).then(restoreLast, restoreLast)
