@@ -443,6 +443,8 @@
     if (objUrl) { URL.revokeObjectURL(objUrl); objUrl = null }
     if (t.blob) { objUrl = URL.createObjectURL(t.blob); audio.src = objUrl } else { audio.src = src }
     audio.loop = (repeat === 'one')
+    pendingSeek = null; lastDone = true   // 직접 곡을 고르면 저장해 둔 위치 복원은 취소한다
+    lastSavedAt = 0; lsSet(LAST_KEY, { k: tkey(t), at: 0 })
     var p = audio.play()
     if (p && p.catch) p.catch(function () { updateNow() })
     updateNow(); render()
@@ -507,6 +509,42 @@
     if (cur === -1) { if (tracks.length) play(0); return }
     if (audio.paused) resume(); else audio.pause()
   }
+
+  // ── 마지막으로 듣던 곡 기억: 곡 키(서버 파일명 또는 'l:번호')와 재생 위치(초)를 저장해 두고, 다시 열면 그 곡을 준비해 둔다 ──
+  // (브라우저 정책상 열자마자 소리가 저절로 나오게는 못 한다. 재생 버튼을 누르면 멈춘 위치부터 이어서 나온다.)
+  var LAST_KEY = 'okay-music-last', lastDone = false, pendingSeek = null, lastSavedAt = 0
+  function saveLast(force) {
+    var t = tracks[cur]; if (!t || pendingSeek !== null) return
+    var now = Date.now(); if (!force && now - lastSavedAt < 3000) return
+    lastSavedAt = now
+    lsSet(LAST_KEY, { k: tkey(t), at: Math.floor(audio.currentTime || 0) })
+  }
+  function restoreLast() {
+    if (lastDone || cur !== -1 || !audio.paused || !tracks.length) return
+    var L = lsGet(LAST_KEY, null)
+    if (!L || !L.k) { lastDone = true; return }
+    var i = -1; tracks.forEach(function (t, k) { if (tkey(t) === L.k) i = k })
+    if (i === -1) return   // 클라우드 곡이 아직 목록에 안 왔으면 동기화 뒤에 다시 시도한다
+    var t = tracks[i], src = t.blob ? '' : remoteUrl(t)
+    if (!t.blob && !src) return   // 오프라인이면서 이 기기에 없는 곡이면 나중에 다시 시도
+    lastDone = true
+    cur = i; played[t.id] = 1
+    if (objUrl) { URL.revokeObjectURL(objUrl); objUrl = null }
+    if (t.blob) { objUrl = URL.createObjectURL(t.blob); audio.src = objUrl } else { audio.src = src }
+    audio.loop = (repeat === 'one')
+    pendingSeek = L.at > 1 ? L.at : 0
+    audio.addEventListener('loadedmetadata', function f() {
+      audio.removeEventListener('loadedmetadata', f)
+      var d = audio.duration, at = pendingSeek || 0
+      pendingSeek = null
+      if (at > 1 && !(isFinite(d) && at > d - 3)) { try { audio.currentTime = at } catch (e) {} }   // 거의 끝난 위치면 처음부터
+    })
+    updateNow(); render()
+  }
+  audio.addEventListener('timeupdate', function () { if (!audio.paused) saveLast(false) })
+  audio.addEventListener('pause', function () { saveLast(true) })
+  window.addEventListener('pagehide', function () { saveLast(true) })
+  document.addEventListener('visibilitychange', function () { if (document.hidden) saveLast(true) })
 
   // 잠금화면·이어폰 컨트롤에 지금 상태(재생/멈춤)를 알려 준다. 안 알려 주면 iOS가 상태를 잘못 알고 버튼 신호를 엉뚱하게 보낼 수 있다.
   function setPlaybackState(s) { try { if ('mediaSession' in navigator) navigator.mediaSession.playbackState = s } catch (e) {} }
@@ -939,7 +977,11 @@
   }, true)
 
   // ── 시작 ──
-  openDB().then(function (d) { db = d; return loadAll() }).then(function () { render(); updateNow(); initSync() })
+  openDB().then(function (d) { db = d; return loadAll() }).then(function () {
+    render(); updateNow(); restoreLast()
+    // 클라우드에만 있는 곡이었다면 동기화가 끝난 뒤 한 번 더 시도한다
+    Promise.resolve(initSync()).then(restoreLast, restoreLast)
+  })
     .catch(function (e) {
       $('list').innerHTML = '<div class="empty">이 브라우저에서는 곡을 저장할 수 없어요.<br>(' + (e && e.message ? e.message : e) + ')</div>'
     })
