@@ -486,14 +486,33 @@
     }
     play(cur <= 0 ? tracks.length - 1 : cur - 1, true)
   }
+  // 재생 재개: 이어폰·잠금화면 버튼으로 오래 멈췄다 다시 누르면 iOS가 오디오 연결을 끊어 놓아서 audio.play()가 조용히 실패할 때가 있다.
+  // 실패하면 같은 곡을 다시 불러와 멈춘 위치부터 한 번 더 시도한다. (사용자가 바로 다시 멈춘 경우(AbortError)는 재시도하지 않는다)
+  function resume() {
+    var p = audio.play()
+    if (!p || !p.catch) return
+    p.catch(function (e) {
+      if (e && e.name === 'AbortError') return
+      if (!audio.src) { updateNow(); return }
+      var at = audio.currentTime
+      audio.load()
+      audio.addEventListener('loadedmetadata', function f() {
+        audio.removeEventListener('loadedmetadata', f)
+        try { if (at > 0) audio.currentTime = at } catch (e2) {}
+        var q = audio.play(); if (q && q.catch) q.catch(function () { updateNow() })
+      })
+    })
+  }
   function toggle() {
     if (cur === -1) { if (tracks.length) play(0); return }
-    if (audio.paused) audio.play(); else audio.pause()
+    if (audio.paused) resume(); else audio.pause()
   }
 
+  // 잠금화면·이어폰 컨트롤에 지금 상태(재생/멈춤)를 알려 준다. 안 알려 주면 iOS가 상태를 잘못 알고 버튼 신호를 엉뚱하게 보낼 수 있다.
+  function setPlaybackState(s) { try { if ('mediaSession' in navigator) navigator.mediaSession.playbackState = s } catch (e) {} }
   audio.addEventListener('ended', function () { checkTrunc(); next(true) })
-  audio.addEventListener('play', function () { updateNow(); render() })
-  audio.addEventListener('pause', function () { updateNow(); render() })
+  audio.addEventListener('play', function () { setPlaybackState('playing'); updateNow(); render() })
+  audio.addEventListener('pause', function () { setPlaybackState('paused'); updateNow(); render() })
   audio.addEventListener('timeupdate', function () {
     if (audio.duration) $('seek').value = Math.round(audio.currentTime / audio.duration * 1000)
     $('tCur').textContent = fmt(audio.currentTime)
@@ -555,7 +574,7 @@
   if ('mediaSession' in navigator) {
     var ms = navigator.mediaSession
     try {
-      ms.setActionHandler('play', function () { audio.play() })
+      ms.setActionHandler('play', function () { if (cur === -1) { if (tracks.length) play(0) } else resume() })
       ms.setActionHandler('pause', function () { audio.pause() })
       ms.setActionHandler('previoustrack', prev)
       ms.setActionHandler('nexttrack', function () { next(false) })
