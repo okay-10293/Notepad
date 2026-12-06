@@ -1,6 +1,26 @@
 /* 오케이 스튜디오 공통 메뉴: 오른쪽 위 햄버거 + 오른쪽에서 열리는 서랍. 모든 페이지가 같은 모양을 쓴다. */
 (function () {
   if (window.OkayMenu) return
+  /* 홈 화면 앱(PWA)에서 새로고침하면 iOS가 앱의 시작 주소(예: 음악)로 되돌려 버린다.
+     지금 보던 페이지를 sessionStorage에 기억해 두고, 새로고침으로 시작 주소에 떨어졌을 때만 원래 페이지로 보낸다. */
+  try {
+    var standalone = navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)
+    var here = location.pathname.replace(/\.html$/, '') || '/'
+    var KEEP = ['/music', '/pdf', '/draw', '/notepad', '/solve']
+    if (standalone) {
+      var last = sessionStorage.getItem('okay-page')
+      var START = ['/music', '/draw', '/pdf']
+      if (last && last !== here && KEEP.indexOf(last) >= 0 && START.indexOf(here) >= 0 && history.length <= 1 && !location.search) {
+        location.replace(last + '.html'); return
+      }
+      sessionStorage.setItem('okay-page', here)
+      // 메뉴 링크로 직접 이동할 때는 도착지를 미리 기록(되돌려 보내지 않도록)
+      document.addEventListener('click', function (e) {
+        var a = e.target.closest && e.target.closest('a[href^="/"]')
+        if (a) { try { sessionStorage.setItem('okay-page', a.getAttribute('href').replace(/\.html$/, '').split(/[?#]/)[0] || '/') } catch (x) {} }
+      }, true)
+    }
+  } catch (e) {}
   var REF = 'iksctrteeygnvfcsyjea'
   var SB_URL = 'https://iksctrteeygnvfcsyjea.supabase.co'
   var SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imlrc2N0cnRlZXlnbnZmY3N5amVhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA1OTExMTMsImV4cCI6MjA5NjE2NzExM30.DcsqSXHE4tu_B_vNX9UhGIYAt9CyMvNj3gzRS7T45hg'
