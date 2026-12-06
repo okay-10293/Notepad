@@ -270,6 +270,10 @@
     .attach-go { order: 3; width: 100%; height: 36px; border: 0; border-top: 1px solid var(--border); background: var(--accent-light); color: var(--ink); font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer; padding: 0 0.6rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .attach-go:hover { background: var(--accent); color: var(--on-accent); }
     .attach-go:disabled { opacity: 0.6; cursor: default; }
+    .attach-go, #fileInfoMusic { display: flex; align-items: center; justify-content: center; gap: 0.4rem; }
+    #fileInfoMusic[style*="display: none"] { display: none !important; }
+    .ico { width: 16px; height: 16px; flex-shrink: 0; }
+    .ico-lg { width: 40px; height: 40px; }
     .attach-item .attach-acts { order: 4; }
     .fbadge { border-radius: 0; border-width: 2px; }
     /* 책장 카드 썸네일 */
@@ -798,10 +802,10 @@
 <div class="modal-bg" id="fileInfoModal">
   <div class="modal" style="max-width:340px; text-align:center;">
     <button class="modal-close" onclick="closeFileInfoModal()">✕</button>
-    <div style="font-size:2.5rem; margin-bottom:0.75rem;" id="fileInfoIcon">📄</div>
+    <div style="margin-bottom:0.75rem; color:var(--ink-2); line-height:0;" id="fileInfoIcon"></div>
     <div class="modal-title" style="font-size:1rem; word-break:break-all;" id="fileInfoName"></div>
     <div class="modal-sub" id="fileInfoSub">이 파일 형식은 미리보기를 지원하지 않아요.</div>
-    <button class="btn" id="fileInfoMusic" style="display:none; width:100%; margin-bottom:0.5rem; justify-content:center;" onclick="fileInfoAddToMusic(this)">🎵 음악에 추가</button>
+    <button class="btn" id="fileInfoMusic" style="display:none; width:100%; margin-bottom:0.5rem; justify-content:center;" onclick="fileInfoAddToMusic(this)">음악에 추가</button>
     <button class="btn btn-primary" style="width:100%; display:flex; align-items:center; justify-content:center; gap:0.4rem;" onclick="downloadCurrentFileInfo()"><svg class="btn-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg> 다운로드</button>
   </div>
 </div>
@@ -1374,7 +1378,20 @@
     archive: ['zip','rar','7z','tar','gz','tgz','alz','egg'],
   }
   const KIND_LABEL = { image: '이미지', pdf: 'PDF', audio: '음악 파일', video: '동영상', doc: '문서', sheet: '스프레드시트', slide: '프레젠테이션', text: '텍스트', archive: '압축 파일', other: '파일' }
-  const KIND_ICON  = { image: '🖼️', pdf: '📕', audio: '🎵', video: '🎬', doc: '📃', sheet: '📊', slide: '📑', text: '📝', archive: '🗜️', other: '📄' }
+  // 아이콘은 이모지 대신 SVG (글자색을 따라가고, 기기마다 모양이 달라지지 않는다)
+  const SVG_PATHS = {
+    music:   '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+    pdf:     '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/>',
+    file:    '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
+    check:   '<path d="M20 6 9 17l-5-5"/>',
+    image:   '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
+    video:   '<rect x="2" y="5" width="14" height="14" rx="2"/><path d="m22 8-6 4 6 4z"/>',
+    sheet:   '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/>',
+    slide:   '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/>',
+    archive: '<path d="M21 8v13H3V8"/><path d="M1 3h22v5H1z"/><path d="M10 12h4"/>',
+  }
+  const svgIcon = (name, cls) => '<svg class="' + (cls || 'ico') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (SVG_PATHS[name] || SVG_PATHS.file) + '</svg>'
+  const KIND_ICON  = { image: 'image', pdf: 'pdf', audio: 'music', video: 'video', doc: 'pdf', sheet: 'sheet', slide: 'slide', text: 'pdf', archive: 'archive', other: 'file' }
   const fileExt = (name) => { const m = /\.([a-z0-9]{1,6})$/i.exec(name || ''); return m ? m[1].toLowerCase() : '' }
   function fileKind(name, mime) {
     const ext = fileExt(name)
@@ -1392,15 +1409,15 @@
   // 음악 앱이 재생할 수 있는 형식만 '음악에 추가'를 보여 준다 (음악 앱이 받는 형식과 같아야 한다)
   const MUSIC_MIME = { mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', flac: 'audio/flac', ogg: 'audio/ogg' }
   const canAddToMusic = (name) => fileKind(name) === 'audio' && !!MUSIC_MIME[fileExt(name)]
-  function getFileIcon(name, mime) { return KIND_ICON[fileKind(name, mime)] || '📄' }
+  function getFileIcon(name, mime) { return svgIcon(KIND_ICON[fileKind(name, mime)] || 'file', 'ico ico-lg') }
 
   // 음악에 추가: 음악 앱과 같은 사이트라서 음악 앱의 저장소(IndexedDB 'okay-music')에 바로 넣는다.
   // 음악 앱을 다음에 열면 목록에 보이고, 로그인돼 있으면 자동으로 클라우드에도 올라간다.
   async function addToMusic(url, name, btn) {
-    const label0 = btn ? btn.textContent : ''
-    const set = (t, dis) => { if (btn) { btn.textContent = t; btn.disabled = !!dis } }
+    const label0 = btn ? btn.innerHTML : ''
+    const set = (t, dis) => { if (btn) { btn.innerHTML = t; btn.disabled = !!dis } }   // t는 아래의 고정 문구(아이콘 SVG 포함)만 쓴다
     try {
-      set('음악에 추가하는 중…', true)
+      set(svgIcon('music') + '음악에 추가하는 중…', true)
       const r = await fetch(url)
       if (!r.ok) throw new Error('파일을 불러오지 못했어요 (' + r.status + ')')
       const raw = await r.blob()
@@ -1413,14 +1430,14 @@
       const rows = await new Promise((res, rej) => { const q = db.transaction('tracks', 'readonly').objectStore('tracks').getAll(); q.onsuccess = () => res(q.result || []); q.onerror = () => rej(q.error) })
       let ghost = []; try { ghost = JSON.parse(localStorage.getItem('okay-music-ghost') || '[]') || [] } catch (e) {}   // 클라우드에만 있는 곡
       const dup = rows.some(t => t.name === name && t.size === blob.size) || ghost.some(g => g.name === name && (!g.size || g.size === blob.size))
-      if (dup) { db.close(); set('✓ 이미 음악에 있어요 · 음악 열기'); if (btn) { btn.disabled = false; btn.dataset.act = 'open-music' } return }
+      if (dup) { db.close(); set(svgIcon('check') + '이미 음악에 있어요 · 음악 열기'); if (btn) { btn.disabled = false; btn.dataset.act = 'open-music' } return }
       await new Promise((res, rej) => {
         const t = db.transaction('tracks', 'readwrite'); t.objectStore('tracks').add({ name, size: blob.size, blob })
         t.oncomplete = () => res(); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new Error('저장 실패 (용량 부족일 수 있어요)'))
       })
       db.close()
       try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist() } catch (e) {}
-      set('✓ 음악에 추가됨 · 음악 열기'); if (btn) { btn.disabled = false; btn.dataset.act = 'open-music' }
+      set(svgIcon('check') + '음악에 추가됨 · 음악 열기'); if (btn) { btn.disabled = false; btn.dataset.act = 'open-music' }
     } catch (e) {
       set(label0); if (btn) btn.disabled = false
       alert('음악에 추가하지 못했어요: ' + (e && e.message ? e.message : e))
@@ -1529,8 +1546,8 @@
       const kind = fileKind(originalName, file.metadata && file.metadata.mimetype)
       const isImage = kind === 'image' && isDisplayableImage(originalName)
       // 종류별 바로가기: PDF → PDF 오프너로 열기, 음악 → 음악에 추가
-      const goBtn = kind === 'pdf' ? `<button class="attach-go" data-act="pdf">📕 PDF 오프너로 열기</button>`
-        : canAddToMusic(originalName) ? `<button class="attach-go" data-act="music">🎵 음악에 추가</button>` : ''
+      const goBtn = kind === 'pdf' ? `<button class="attach-go" data-act="pdf">${svgIcon('pdf')}PDF 오프너로 열기</button>`
+        : canAddToMusic(originalName) ? `<button class="attach-go" data-act="music">${svgIcon('music')}음악에 추가</button>` : ''
       const inner = isImage
         ? `<img class="attach-img" src="${escHtml(url)}" loading="lazy" style="cursor:pointer;" />`
         : `<div class="attach-file" style="cursor:pointer;"><span class="fbadge">${escHtml(fileBadge(originalName))}</span></div>`
@@ -1596,13 +1613,13 @@
   function openFileInfoModal(url, name, path) {
     fileInfoCurrent = { url, name, path }
     const kind = fileKind(name)
-    document.getElementById('fileInfoIcon').textContent = getFileIcon(name)
+    document.getElementById('fileInfoIcon').innerHTML = getFileIcon(name)
     document.getElementById('fileInfoName').textContent = name
     const music = canAddToMusic(name), mb = document.getElementById('fileInfoMusic')
     document.getElementById('fileInfoSub').textContent = music ? '음악 파일이에요. 음악 앱에 추가해서 들을 수 있어요.'
       : (kind === 'audio' ? '음악 파일이지만 음악 앱에서 재생할 수 없는 형식이에요. (지원: MP3, M4A, AAC, WAV, FLAC, OGG)'
         : (KIND_LABEL[kind] || '파일') + ' · 이 파일 형식은 미리보기를 지원하지 않아요.')
-    mb.style.display = music ? 'flex' : 'none'; mb.disabled = false; mb.textContent = '🎵 음악에 추가'; mb.dataset.act = 'music'
+    mb.style.display = music ? 'flex' : 'none'; mb.disabled = false; mb.innerHTML = svgIcon('music') + '음악에 추가'; mb.dataset.act = 'music'
     document.getElementById('fileInfoModal').classList.add('open')
   }
   function fileInfoAddToMusic(btn) {
