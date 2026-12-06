@@ -21,7 +21,7 @@ button.on{background:var(--ac);color:var(--on);border-color:var(--ac)}
 #st{color:var(--ink2);font-size:12px;margin-left:auto;max-width:34vw;overflow:hidden;text-overflow:ellipsis}
 main{flex:1;display:flex;min-height:0}
 #tools{width:56px;display:flex;flex-direction:column;gap:5px;padding:6px;border-right:1px solid var(--bd);overflow-y:auto}
-#tools button{padding:10px 0;font-size:12px}
+#tools button{padding:10px 0;font-size:12px;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 #stage{flex:1;position:relative;min-width:0;background:#2b2b2b}
 #view{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #panel{width:232px;border-left:1px solid var(--bd);overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:8px;touch-action:pan-y}
@@ -41,6 +41,7 @@ label.r{display:flex;align-items:center;gap:6px;font-size:12px}label.r span{widt
 #gal.show{display:flex}#gl{flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;align-content:start;padding-top:10px}
 .gi{border:1px solid var(--bd);border-radius:8px;overflow:hidden;cursor:pointer;background:var(--s)}.gi img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:#fff}.gi div{padding:6px 8px;display:flex;justify-content:space-between;gap:4px;font-size:12px}
 @media(max-width:700px){#panel{width:190px}}
+#tip{position:fixed;z-index:50;pointer-events:none;background:#111;color:#fff;font-size:13px;padding:6px 10px;border-radius:8px;white-space:nowrap;opacity:0;transform:translateY(-50%);transition:opacity .12s}#tip.on{opacity:1}
 </style></head><body>
 <div id="top"><input id="nm" value="제목 없음" aria-label="제목">
 <button id="bU" aria-label="실행취소" title="실행취소"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button id="bR" aria-label="다시 실행" title="다시 실행"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button><button id="bF" title="('fit', '맞춤')" aria-label="('fit', '맞춤')"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;margin:auto;pointer-events:none"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button><button id="b1">1:1</button><span id="zm">100%</span>
@@ -194,6 +195,16 @@ async function gallery(){$('gal').classList.add('show');const gl=$('gl');if(!sb|
 gl.textContent='불러오는 중…';const bk=sb.storage.from('images'),r=await bk.list(uid+'/draw',{limit:500});if(r.error){gl.textContent='목록 오류: '+r.error.message;return}
 const ids=(r.data||[]).filter(o=>/\.json$/.test(o.name)).map(o=>o.name.slice(0,-5)).sort().reverse();gl.innerHTML='';const nt=document.createElement('div');nt.className='gi';nt.style.cssText='display:flex;align-items:center;justify-content:center;min-height:120px;cursor:pointer;font-size:2rem;color:var(--ink2)';nt.innerHTML='<div style="text-align:center"><svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><div style="font-size:.9rem;margin-top:.3rem">새 그림</div></div>';nt.onclick=()=>$('gn').click();gl.appendChild(nt);
 ids.forEach(id=>{const d=document.createElement('div');d.className='gi';d.innerHTML='<img alt=""><div><span></span><u style="cursor:pointer;opacity:.6">삭제</u></div>';d.querySelector('img').src=bk.getPublicUrl(uid+'/draw/'+id+'.jpg').data.publicUrl;d.querySelector('span').textContent=unb64(id.split('_').slice(1).join('_'));d.onclick=()=>open(id);d.querySelector('u').onclick=async e=>{e.stopPropagation();if(!confirm('삭제할까요?'))return;await bk.remove([uid+'/draw/'+id+'.json',uid+'/draw/'+id+'.jpg']);if(docId===id)docId=null;gallery()};gl.appendChild(d)})}
+/* 도구 아이콘 이름표: 마우스를 올리거나, 선택하거나, 꾹 누르면 오른쪽에 이름이 뜬다 */
+const tip=document.createElement('div');tip.id='tip';document.body.appendChild(tip);let tipT=0,lpT=0
+function showTip(b,ms){clearTimeout(tipT);const r=b.getBoundingClientRect();tip.textContent=b.getAttribute('aria-label')||b.title;tip.style.left=(r.right+8)+'px';tip.style.top=(r.top+r.height/2)+'px';tip.classList.add('on');if(ms)tipT=setTimeout(hideTip,ms)}
+function hideTip(){clearTimeout(tipT);tip.classList.remove('on')}
+$('tools').addEventListener('pointerover',e=>{const b=e.target.closest('button');if(b&&e.pointerType==='mouse')showTip(b)})
+$('tools').addEventListener('pointerout',e=>{if(e.pointerType==='mouse')hideTip()})
+$('tools').addEventListener('click',e=>{const b=e.target.closest('button');if(b)showTip(b,e.pointerType==='mouse'?0:1500)})
+$('tools').addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b||e.pointerType==='mouse')return;clearTimeout(lpT);lpT=setTimeout(()=>showTip(b,1800),350)})
+;['pointerup','pointercancel','pointerleave'].forEach(t=>$('tools').addEventListener(t,()=>clearTimeout(lpT)))
+$('tools').addEventListener('contextmenu',e=>e.preventDefault())
 $('gd').onchange=rd;$('bG').onclick=gallery;$('bN').onclick=()=>{if(hist.length&&!confirm('지금 그림은 (저장 안 했다면) 사라져요. 새 그림을 만들까요?'))return;gallery().then(()=>{$('nw').focus()})};$('gx').onclick=()=>$('gal').classList.remove('show')
 $('gn').onclick=()=>{const w=Math.max(64,Math.min(4096,+$('nw').value||2048)),h=Math.max(64,Math.min(4096,+$('nh').value||1536));if(w*h>16e6){alert('캔버스가 너무 커요 (최대 약 1600만 픽셀)');return}blank(w,h);$('gal').classList.remove('show')}
 addEventListener('beforeunload',e=>{if(hist.length&&(!docId||!uid)){e.preventDefault();e.returnValue=''}})
