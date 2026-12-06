@@ -962,7 +962,8 @@
   // 페이지를 떠나면 소리가 멈추므로, 이 화면은 그대로 둔 채 이동할 화면을 그 위에 프레임으로 열고 아래에 작은 노래바를 띄운다.
   var host = $('host'), frame = $('hostFrame'), hostOpen = false
   function openHost(url) {
-    if (!hostOpen) { try { history.pushState({ okayHost: 1 }, '') } catch (e) {} }
+    // 주소창도 이동한 화면의 주소로 바꿔 둔다 (새로고침하면 그 화면이 다시 열리도록)
+    if (!hostOpen) { try { history.pushState({ okayHost: 1 }, '', url) } catch (e) { try { history.pushState({ okayHost: 1 }, '') } catch (e2) {} } }
     hostOpen = true
     host.hidden = false
     document.documentElement.style.overflow = 'hidden'
@@ -974,7 +975,18 @@
     host.hidden = true
     document.documentElement.style.overflow = ''
     frame.src = 'about:blank'
+    // 주소를 다시 음악으로 (뒤로가기로 닫은 경우는 이미 돌아와 있다)
+    try { if (history.state && history.state.okayHost) history.back() } catch (e) {}
+    try { sessionStorage.setItem('okay-page', '/music') } catch (e) {}
   }
+  // 프레임 안에서 다른 화면으로 옮겨 다녀도 주소를 따라간다
+  frame.addEventListener('load', function () {
+    if (!hostOpen) return
+    try {
+      var l = frame.contentWindow.location
+      if (l.origin === location.origin && l.pathname !== '/blank') history.replaceState({ okayHost: 1 }, '', l.pathname + l.search + l.hash)
+    } catch (e) {}
+  })
   window.OkayMusicHost = { close: function () { setTimeout(closeHost, 0) } }
   window.addEventListener('popstate', function (e) { if (hostOpen && !(e.state && e.state.okayHost)) closeHost() })
   $('miniInfo').onclick = closeHost
