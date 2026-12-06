@@ -1,6 +1,6 @@
 {
-  "name": "음악 · 오케이 스튜디오",
-  "short_name": "음악",
+  "name": "뮤직 · 오케이 스튜디오",
+  "short_name": "뮤직",
   "description": "저장한 곡 재생",
   "id": "/music.html",
   "start_url": "/music.html",

@@ -1,7 +1,7 @@
 /* 오케이 스튜디오 공통 메뉴: 오른쪽 위 햄버거 + 오른쪽에서 열리는 서랍. 모든 페이지가 같은 모양을 쓴다. */
 (function () {
   if (window.OkayMenu) return
-  /* 홈 화면 앱(PWA)에서 새로고침하면 iOS가 앱의 시작 주소(예: 음악)로 되돌려 버린다.
+  /* 홈 화면 앱(PWA)에서 새로고침하면 iOS가 앱의 시작 주소(예: 뮤직)로 되돌려 버린다.
      지금 보던 페이지를 sessionStorage에 기억해 두고, 새로고침으로 시작 주소에 떨어졌을 때만 원래 페이지로 보낸다. */
   try {
     var standalone = navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)
@@ -24,7 +24,7 @@
   var REF = 'iksctrteeygnvfcsyjea'
   var SB_URL = 'https://iksctrteeygnvfcsyjea.supabase.co'
   var SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imlrc2N0cnRlZXlnbnZmY3N5amVhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA1OTExMTMsImV4cCI6MjA5NjE2NzExM30.DcsqSXHE4tu_B_vNX9UhGIYAt9CyMvNj3gzRS7T45hg'
-  var ITEMS = [['/', '홈', '모든 도구'], ['/notepad.html', '노트패드', '글, 파일 저장', 1], ['/pdf.html', 'PDF 오프너', 'PDF 열기, 필기'], ['/draw.html', '드로잉', '그림 그리기'], ['/music.html', '음악', '저장한 곡 재생'], ['/solve.html', 'AI 문제풀이', '사진·PDF 문제 풀이', 1]]
+  var ITEMS = [['/', '홈', '모든 도구'], ['/notepad.html', '노트패드', '글, 파일 저장', 1], ['/pdf.html', 'PDF 오프너', 'PDF 열기, 필기'], ['/draw.html', '드로잉', '그림 그리기'], ['/music.html', '뮤직', '저장한 곡 재생'], ['/solve.html', 'AI 문제풀이', '사진·PDF 문제 풀이', 1]]
   var CSS = ':root{--okm-bg:#fff;--okm-ink:#0a0a0a;--okm-ink2:#5c5c5c;--okm-ink3:#9b9b9b;--okm-bd:#e6e6e6;--okm-sf:#f3f3f3}' +
     '@media (prefers-color-scheme:dark){:root{--okm-bg:#000;--okm-ink:#f5f5f5;--okm-ink2:#a8a8a8;--okm-ink3:#6e6e6e;--okm-bd:#2a2a2a;--okm-sf:#171717}}' +
     '.okm-btn{border:none;background:none;padding:.35rem;cursor:pointer;color:var(--okm-ink);display:inline-grid;flex-shrink:0;-webkit-tap-highlight-color:transparent}' +

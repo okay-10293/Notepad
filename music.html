@@ -4,13 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="robots" content="noindex" />
-  <title>오케이 음악</title>
+  <title>오케이 뮤직</title>
   <link rel="manifest" href="/manifest-music.webmanifest" />
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="/assets/favicon-180.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="음악" />
+  <meta name="apple-mobile-web-app-title" content="뮤직" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
@@ -100,7 +100,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1><span data-ic="music"></span>오케이 음악</h1>
+    <h1><span data-ic="music"></span>오케이 뮤직</h1>
     <div style="display:flex; gap:0.5rem; align-items:center;">
       <span class="badge" id="offBadge">오프라인 준비 중…</span>
       <span id="mslot"></span>
@@ -146,7 +146,7 @@
   <iframe id="hostFrame" title="오케이 스튜디오" allow="clipboard-read; clipboard-write; fullscreen" allowfullscreen></iframe>
   <div id="mini">
     <div id="miniProg"><i id="miniProgBar"></i></div>
-    <button type="button" id="miniInfo" aria-label="음악 화면으로 돌아가기"><span id="miniTitle">재생 중인 곡 없음</span></button>
+    <button type="button" id="miniInfo" aria-label="뮤직 화면으로 돌아가기"><span id="miniTitle">재생 중인 곡 없음</span></button>
     <button type="button" class="mbtn" id="miniPrev" aria-label="이전"></button>
     <button type="button" class="mbtn main" id="miniPlay" aria-label="재생/일시정지"></button>
     <button type="button" class="mbtn" id="miniNext" aria-label="다음"></button>
@@ -160,7 +160,7 @@
 (function () {
   'use strict'
   var $ = function (id) { return document.getElementById(id) }
-  // 다른 화면 위에 프레임으로 열린 상태에서 음악 화면이 또 열리면(메뉴/홈 링크), 소리를 겹쳐 내지 않고 원래 음악 화면으로 돌아간다
+  // 다른 화면 위에 프레임으로 열린 상태에서 뮤직 화면이 또 열리면(메뉴/홈 링크), 소리를 겹쳐 내지 않고 원래 뮤직 화면으로 돌아간다
   if (window.parent !== window) { try { if (window.parent.OkayMusicHost) { window.parent.OkayMusicHost.close(); return } } catch (e) {} }
 
   // ── SVG 아이콘 ──
@@ -420,9 +420,9 @@
     $('btnPlay').innerHTML = ic(audio.paused ? 'play' : 'pause')
     $('miniPlay').innerHTML = ic(audio.paused ? 'play' : 'pause')
     $('miniTitle').textContent = t ? label(t) : '재생 중인 곡 없음'
-    document.title = t ? (label(t) + ' · 오케이 음악') : '오케이 음악'
+    document.title = t ? (label(t) + ' · 오케이 뮤직') : '오케이 뮤직'
     if ('mediaSession' in navigator && t) {
-      try { navigator.mediaSession.metadata = new MediaMetadata({ title: label(t), artist: '오케이 음악' }) } catch (e) {}
+      try { navigator.mediaSession.metadata = new MediaMetadata({ title: label(t), artist: '오케이 뮤직' }) } catch (e) {}
     }
   }
 
@@ -975,7 +975,7 @@
     host.hidden = true
     document.documentElement.style.overflow = ''
     frame.src = 'about:blank'
-    // 주소를 다시 음악으로 (뒤로가기로 닫은 경우는 이미 돌아와 있다)
+    // 주소를 다시 뮤직으로 (뒤로가기로 닫은 경우는 이미 돌아와 있다)
     try { if (history.state && history.state.okayHost) history.back() } catch (e) {}
     try { sessionStorage.setItem('okay-page', '/music') } catch (e) {}
   }
@@ -1001,7 +1001,7 @@
     if (u.origin !== location.origin) return
     var path = u.pathname.replace(/\/index\.html$/, '/').replace(/\.html$/, '') || '/'
     document.documentElement.classList.remove('okm-open')
-    if (path === '/music') { e.preventDefault(); closeHost(); return }   // 이미 음악 화면이면 새로고침하지 않는다
+    if (path === '/music') { e.preventDefault(); closeHost(); return }   // 이미 뮤직 화면이면 새로고침하지 않는다
     if (cur === -1) return                                                 // 재생할 곡을 고른 적 없으면 그냥 이동
     e.preventDefault()
     openHost(u.pathname + u.search + u.hash)
