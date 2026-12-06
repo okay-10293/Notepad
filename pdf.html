@@ -461,6 +461,15 @@
   // 완전 불투명(alpha=1) 색으로 이어그리고, 손을 뗀 순간에 그 획 전체를 원하는
   // 투명도로 딱 한 번만 실제 캔버스에 합성한다. 이렇게 하면 획 내부에서 겹치는
   // 부분이 생겨도 이중으로 진해지지 않아 매끄럽게 이어진다.
+  let _eraserRing = null
+  function eraserRing() {
+    if (!_eraserRing) {
+      const r = document.createElement('div')
+      r.style.cssText = 'position:fixed;z-index:40;pointer-events:none;border:1.5px solid #fff;box-shadow:0 0 0 1px #000,inset 0 0 0 1px #000;border-radius:50%;display:none;transform:translate(-50%,-50%)'
+      document.body.appendChild(r); _eraserRing = r
+    }
+    return _eraserRing
+  }
   function initPdfPageDrawing(ctx, liveCanvas, liveCtx) {
     let drawing = false, lastX = 0, lastY = 0, midX = 0, midY = 0
     const pos = e => {
@@ -543,6 +552,16 @@
       // 획 하나가 끝날 때마다(펜/형광펜/지우개 공통) 자동 저장을 예약한다.
       schedulePdfAutoSave()
     }
+    // 지우개 범위 표시 (지워지는 크기만큼의 원이 포인터를 따라다닌다)
+    const ring = eraserRing()
+    const showRing = e => {
+      if (pdfTool !== 'eraser' || (e.pointerType === 'touch' && !drawing)) { ring.style.display = 'none'; return }
+      ring.style.width = ring.style.height = '26px'
+      ring.style.left = e.clientX + 'px'; ring.style.top = e.clientY + 'px'; ring.style.display = 'block'
+    }
+    liveCanvas.addEventListener('pointermove', showRing)
+    liveCanvas.addEventListener('pointerdown', showRing)
+    ;['pointerleave', 'pointerup', 'pointercancel'].forEach(t => liveCanvas.addEventListener(t, e => { if (t !== 'pointerup' || e.pointerType === 'touch') ring.style.display = 'none' }))
     liveCanvas.addEventListener('pointerup', stop)
     liveCanvas.addEventListener('pointerleave', stop)
     liveCanvas.addEventListener('pointercancel', stop)
