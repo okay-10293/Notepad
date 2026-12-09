@@ -249,7 +249,7 @@
     .fbadge { font-size: 1.1rem; font-weight: 800; letter-spacing: 0.04em; color: var(--ink-2); border: 2px solid var(--ink-3); border-radius: 10px; padding: 0.55rem 0.9rem; }
     .attach-cap { padding: 0.55rem 0.8rem; font-size: 0.8rem; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-top: 1px solid var(--border); background: var(--bg); cursor: pointer; }
     .attach-acts { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; z-index: 3; }
-    .attach-acts .attach-del, .attach-acts .attach-download, .attach-acts .attach-rename { position: static; width: 34px; height: 34px; border-radius: 50%; background: var(--bg); color: var(--ink); border: 1px solid var(--border); box-shadow: 0 1px 6px rgba(0,0,0,0.18); display: flex; align-items: center; justify-content: center; padding: 0; font-size: 14px; line-height: 1; cursor: pointer; opacity: 0.94; }
+    .attach-acts .attach-del, .attach-acts .attach-download, .attach-acts .attach-hide, .attach-acts .attach-rename { position: static; width: 34px; height: 34px; border-radius: 50%; background: var(--bg); color: var(--ink); border: 1px solid var(--border); box-shadow: 0 1px 6px rgba(0,0,0,0.18); display: flex; align-items: center; justify-content: center; padding: 0; font-size: 14px; line-height: 1; cursor: pointer; opacity: 0.94; }
     .attach-acts .attach-del { color: #c0392b; }
     .attach-acts button svg { width: 16px; height: 16px; }
     .attach-acts button:hover { background: var(--accent); color: var(--on-accent); border-color: var(--accent); opacity: 1; }
@@ -259,8 +259,8 @@
     .attach-item .attach-img, .attach-item .attach-file { border-radius: 0; }
     .attach-cap { order: 2; padding: 0 0.8rem; height: 36px; line-height: 36px; box-sizing: border-box; font-size: 0.8rem; font-weight: 500; color: var(--ink); border-top: 1px solid var(--border); }
     .attach-acts { order: 3; position: static; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; border-top: 1px solid var(--border); }
-    .attach-acts .attach-del, .attach-acts .attach-download, .attach-acts .attach-rename { width: auto; height: 36px; border: 0; border-radius: 0; box-shadow: none; background: var(--bg); color: var(--ink-2); opacity: 1; }
-    .attach-acts .attach-download, .attach-acts .attach-rename { border-right: 1px solid var(--border); }
+    .attach-acts .attach-del, .attach-acts .attach-download, .attach-acts .attach-hide, .attach-acts .attach-rename { width: auto; height: 36px; border: 0; border-radius: 0; box-shadow: none; background: var(--bg); color: var(--ink-2); opacity: 1; }
+    .attach-acts .attach-download, .attach-acts .attach-hide, .attach-acts .attach-rename { border-right: 1px solid var(--border); }
     .attach-acts .attach-del { color: #c0392b; font-size: 15px; }
     .attach-acts button svg { width: 17px; height: 17px; }
     .attach-acts button:hover { background: var(--accent); color: var(--on-accent); }
@@ -1384,6 +1384,8 @@
     pdf:     '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/>',
     file:    '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
     check:   '<path d="M20 6 9 17l-5-5"/>',
+    eye:     '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    eyeoff:  '<path d="M9.9 4.24A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3 3.9"/><path d="M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="m2 2 20 20"/>',
     image:   '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
     video:   '<rect x="2" y="5" width="14" height="14" rx="2"/><path d="m22 8-6 4 6 4z"/>',
     sheet:   '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/>',
@@ -1495,7 +1497,8 @@
   async function resolveThumb(noteId) {
     const bk = sb.storage.from('images'), base = currentUser.id + '/' + noteId
     const { data } = await bk.list(base, { limit: 50 })
-    const e = ntFromFiles(noteId, (data || []).filter(f => !f.name.endsWith('.ink.json')))
+    const all = data || [], hid = hiddenSetOf(all)
+    const e = ntFromFiles(noteId, all.filter(f => !isSidecar(f.name) && !hid.has(f.name)))
     if (e.k === 'pdf') { try { await pdfThumb(e.u, bk.getPublicUrl(e.u).data.publicUrl) } catch (err) {} }
     applyThumb(noteId)
   }
@@ -1527,8 +1530,9 @@
     }
     // *.ink.json은 PDF 필기 레이어를 저장해두는 내부용 사이드카 파일이라,
     // 사용자에게는 진짜 첨부파일처럼 보이면 안 되므로 목록에서 제외한다.
-    const visibleFiles = data.filter(file => !file.name.endsWith('.ink.json'))
-    ntFromFiles(noteId, visibleFiles)   // 책장 썸네일 정보도 같이 갱신
+    const hiddenSet = hiddenSetOf(data)
+    const visibleFiles = data.filter(file => !isSidecar(file.name))
+    ntFromFiles(noteId, visibleFiles.filter(f => !hiddenSet.has(f.name)))   // 책장 썸네일 정보도 같이 갱신
     if (!visibleFiles.length) {
       container.innerHTML = ''
       return
@@ -1548,19 +1552,24 @@
       // 종류별 바로가기: PDF → PDF 오프너로 열기, 뮤직 → 뮤직에 추가
       const goBtn = kind === 'pdf' ? `<button class="attach-go" data-act="pdf">${svgIcon('pdf')}PDF 오프너로 열기</button>`
         : canAddToMusic(originalName) ? `<button class="attach-go" data-act="music">${svgIcon('music')}뮤직에 추가</button>` : ''
-      const inner = isImage
+      const isHidden = hiddenSet.has(file.name)
+      const eyeSvg = isHidden ? svgIcon('eyeoff') : svgIcon('eye')
+      const inner = isHidden
+        ? `<div class="attach-file" style="cursor:pointer;">${svgIcon('eyeoff', 'ico ico-lg')}</div>`
+        : isImage
         ? `<img class="attach-img" src="${escHtml(url)}" loading="lazy" style="cursor:pointer;" />`
         : `<div class="attach-file" style="cursor:pointer;"><span class="fbadge">${escHtml(fileBadge(originalName))}</span></div>`
       // 원본 값은 data 속성에 저장 — onclick 인자 인젝션 완전 방지
-      return `<div class="attach-item" data-kind="${kind}" data-url="${escHtml(url)}" data-name="${escHtml(originalName)}" data-path="${escHtml(path)}">${inner}<div class="attach-cap" title="${escHtml(originalName)}">${escHtml(originalName)}</div>${goBtn}<div class="attach-acts"><button class="attach-download" title="다운로드"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="M7.5 9.5L12 14l4.5-4.5"/><path d="M5 20h14"/></svg></button><button class="attach-rename" title="이름 바꾸기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></button><button class="attach-del" title="삭제">✕</button></div></div>`
+      return `<div class="attach-item" data-kind="${kind}" data-url="${escHtml(url)}" data-name="${escHtml(originalName)}" data-path="${escHtml(path)}" data-hidden="${isHidden ? 1 : 0}">${inner}<div class="attach-cap" title="${escHtml(originalName)}">${escHtml(originalName)}</div>${goBtn}<div class="attach-acts"><button class="attach-hide" title="${isHidden ? '썸네일 보이기' : '썸네일 숨기기'}">${eyeSvg}</button><button class="attach-download" title="다운로드"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="M7.5 9.5L12 14l4.5-4.5"/><path d="M5 20h14"/></svg></button><button class="attach-rename" title="이름 바꾸기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></button><button class="attach-del" title="삭제">✕</button></div></div>`
     }).join('')
     container.querySelectorAll('.attach-item').forEach(item => {
       const rawUrl  = unescHtml(item.dataset.url)
       const rawName = unescHtml(item.dataset.name)
       const rawPath = unescHtml(item.dataset.path)
       const clickEl = item.querySelector('img, .attach-file')
-      if (clickEl) clickEl.addEventListener('click', () => openAttachment(rawUrl, rawName, rawPath))
-      const cap = item.querySelector('.attach-cap'); if (cap) cap.addEventListener('click', () => openAttachment(rawUrl, rawName, rawPath))
+      const isHid = item.dataset.hidden === '1'
+      if (clickEl) clickEl.addEventListener('click', () => openAttachment(rawUrl, rawName, rawPath, isHid))
+      const cap = item.querySelector('.attach-cap'); if (cap) cap.addEventListener('click', () => openAttachment(rawUrl, rawName, rawPath, isHid))
       const goEl = item.querySelector('.attach-go')
       if (goEl) goEl.addEventListener('click', (e) => {
         e.stopPropagation()
@@ -1568,10 +1577,11 @@
         else if (goEl.dataset.act === 'open-music') openMusicApp()
         else openAttachment(rawUrl, rawName, rawPath)   // PDF 오프너로 열기
       })
-      if (item.dataset.kind === 'pdf') {
+      if (item.dataset.kind === 'pdf' && !isHid) {
         // PDF는 첫 페이지를 미리보기로 보여준다
         pdfThumb(rawPath, rawUrl).then(d => { const f = item.querySelector('.attach-file'); if (f) { f.style.backgroundImage = 'url("' + d + '")'; f.classList.add('hasthumb') } }).catch(() => {})
       }
+      item.querySelector('.attach-hide').addEventListener('click', (e) => { e.stopPropagation(); toggleHideThumb(rawPath, isHid) })
       item.querySelector('.attach-del').addEventListener('click', () => deleteAttachment(rawPath))
       item.querySelector('.attach-download').addEventListener('click', (e) => {
         e.stopPropagation()
@@ -1585,10 +1595,10 @@
   }
 
   // ── 첨부파일 뷰어 (이미지 라이트박스 / PDF 오프너로 이동 / 기타 파일 정보) ──
-  function openAttachment(url, name, path) {
+  function openAttachment(url, name, path, hidden) {
     const ext = (name.split('.').pop() || '').toLowerCase()
     if (['jpg','jpeg','png','gif','webp','svg'].includes(ext)) {
-      openLightbox(url, name)
+      openLightbox(url, name, hidden)
     } else if (ext === 'pdf') {
       // PDF는 따로 분리된 PDF 오프너에서 연다. 열기 전에 방금 쓴 노트가 저장되게 한다.
       const go = () => { location.href = '/pdf.html?path=' + encodeURIComponent(path) + '&name=' + encodeURIComponent(name) }
@@ -1598,8 +1608,8 @@
     }
   }
 
-  function openLightbox(url, name) {
-    if (activeNote) addRecent({ t: 'image', key: 'img:' + url, title: name, thumb: url, url: '/notepad.html?note=' + activeNote.id }, currentUser && currentUser.id)
+  function openLightbox(url, name, hidden) {
+    if (activeNote) addRecent({ t: 'image', key: 'img:' + url, title: name, thumb: hidden ? '' : url, url: '/notepad.html?note=' + activeNote.id }, currentUser && currentUser.id)
     document.getElementById('lightboxImg').src = url
     document.getElementById('lightboxImg').alt = name
     document.getElementById('lightboxModal').classList.add('open')
@@ -1638,7 +1648,7 @@
     if (!confirm('이 파일을 삭제할까요?')) return
     await sb.storage.from('images').remove([path])
     // PDF라면 같이 저장돼있던 필기 레이어(사이드카 파일)도 함께 정리한다.
-    try { await sb.storage.from('images').remove([pdfInkKey(path)]) } catch (e) { /* 없으면 무시 */ }
+    try { await sb.storage.from('images').remove([pdfInkKey(path), hideKey(path)]) } catch (e) { /* 없으면 무시 */ }
     loadAttachments(activeNote.id)
   }
 
@@ -1709,6 +1719,14 @@
           await sb.storage.from('images').remove([pdfInkKey(path)])
         }
       } catch (e) { /* 필기 레이어가 없었거나 이동 실패 — 파일 이름 변경 자체는 정상 완료됨 */ }
+      // 썸네일 숨김 표식도 새 이름으로 옮긴다
+      try {
+        const { data: hb } = await sb.storage.from('images').download(hideKey(path))
+        if (hb) {
+          await sb.storage.from('images').upload(hideKey(newPath), new Blob(['{}'], { type: 'application/json' }), { upsert: true, contentType: 'application/json' })
+          await sb.storage.from('images').remove([hideKey(path)])
+        }
+      } catch (e) {}
     } catch (e) {
       console.error(e)
       alert('이름 변경에 실패했어요: ' + (e && e.message ? e.message : String(e)))
@@ -2198,6 +2216,18 @@ ${body}`
 
   // PDF 필기는 /pdf.html (PDF 오프너)에서 다룬다. 노트패드는 첨부 삭제·이름 변경 때 같이 옮길 필기 사이드카 경로만 안다.
   function pdfInkKey(path) { return `${path}.ink.json` }
+  // 썸네일 숨김 표시: '<파일>.hide.json' 이라는 빈 표식 파일을 같이 저장해 둔다. (다른 기기에서도 그대로 적용됨)
+  function hideKey(path) { return `${path}.hide.json` }
+  const isSidecar = name => name.endsWith('.ink.json') || name.endsWith('.hide.json')
+  const hiddenSetOf = list => new Set(list.filter(f => f.name.endsWith('.hide.json')).map(f => f.name.slice(0, -'.hide.json'.length)))
+  async function toggleHideThumb(path, hidden) {
+    const bk = sb.storage.from('images')
+    try {
+      if (hidden) await bk.remove([hideKey(path)])
+      else { const { error } = await bk.upload(hideKey(path), new Blob(['{}'], { type: 'application/json' }), { upsert: true, contentType: 'application/json' }); if (error) throw error }
+    } catch (e) { alert('썸네일 숨김 설정에 실패했어요: ' + (e && e.message ? e.message : String(e))); return }
+    if (activeNote) { await loadAttachments(activeNote.id); applyThumb(activeNote.id) }
+  }
 
   // ── Utils ──
   // 파일 메타데이터에 encodeURIComponent로 저장해둔 원본 파일명(한글 포함)을
