@@ -95,11 +95,7 @@
     .mbtn svg { width: 18px; height: 18px; }
     .mbtn.main { color: var(--ink); }
     .mbtn.main svg { width: 22px; height: 22px; }
-      .vol { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.7rem; font-size: 0.72rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
-    .vol .cbtn { width: 34px; height: 34px; flex: none; }
-    .vol input { flex: 1; }
-    .vol #volPct { width: 2.6em; text-align: right; }
-    .seek-tip { position: absolute; bottom: 100%; left: 0; transform: translateX(-50%); margin-bottom: 6px; padding: 5px 10px; border-radius: 10px; background: var(--ink, #111); color: var(--bg, #fff); font-size: 0.9rem; font-weight: 600; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .1s; }
+      .seek-tip { position: absolute; bottom: 100%; left: 0; transform: translateX(-50%); margin-bottom: 6px; padding: 5px 10px; border-radius: 10px; background: var(--ink, #111); color: var(--bg, #fff); font-size: 0.9rem; font-weight: 600; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .1s; }
     .seek-tip.on { opacity: 1; }
   </style>
 </head>
@@ -128,11 +124,6 @@
       <button class="cbtn main" id="btnPlay" title="재생/일시정지" aria-label="재생/일시정지"></button>
       <button class="cbtn" id="btnNext" title="다음" aria-label="다음"></button>
       <button class="cbtn" id="btnRepeat" title="반복" aria-label="반복"></button>
-    </div>
-    <div class="vol">
-      <button class="cbtn" id="btnVol" title="음소거" aria-label="음소거"></button>
-      <input type="range" id="vol" min="0" max="100" value="100" aria-label="볼륨" />
-      <span id="volPct">100%</span>
     </div>
   </div>
 
@@ -180,8 +171,6 @@
     music:   ['fl', '<path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/>'],
     back:    ['st', '<path d="M19 12H5M12 19l-7-7 7-7"/>'],
     plus:    ['st', '<path d="M12 5v14M5 12h14"/>'],
-    vol:     ['st', '<path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>'],
-    volmute: ['st', '<path d="M11 5 6 9H2v6h4l5 4z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/>'],
     shuffle: ['st', '<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>'],
     prev:    ['fl', '<path d="M6 5h2v14H6zM20 5v14L9 12z"/>'],
     next:    ['fl', '<path d="M16 5h2v14h-2zM4 5v14l11-7z"/>'],
@@ -532,7 +521,6 @@
       if (done) return; done = true
       audio.removeEventListener('loadedmetadata', go)
       try { if (at > 0) audio.currentTime = at } catch (e2) {}
-      ctxResume()
       var q = audio.play(); if (q && q.catch) q.catch(function () { setPlaybackState('paused'); updateNow() })
     }
     audio.addEventListener('loadedmetadata', go)
@@ -639,45 +627,6 @@
     setSync('"' + (tt ? label(tt) : '') + '" 재생 오류(코드 ' + code + ', ' + pos + ') · 다음 곡으로 넘어갔어요')
   })
   audio.addEventListener('playing', function () { errStreak = 0; skipN = 0 })
-
-  // ── 볼륨 (앱 안 슬라이더) ──
-  // iPad/iPhone 사파리는 웹에서 audio.volume을 바꿀 수 없어서, 소리 증폭기(Web Audio GainNode)를 거쳐 크기를 조절한다.
-  // 100%일 때는 아무것도 연결하지 않고 원래 방식 그대로 재생한다(화면 끄고 재생 등에 영향이 없도록). 볼륨을 낮춘 뒤부터만 연결한다.
-  var actx = null, gainNode = null, graphFailed = false
-  var volVal = (function () { try { var v = parseFloat(localStorage.getItem('okay-music-vol')); return isNaN(v) ? 1 : Math.min(1, Math.max(0, v)) } catch (e) { return 1 } })()
-  var volPrev = 1
-  function ensureGraph() {
-    if (gainNode || graphFailed) return !!gainNode
-    try {
-      var AC = window.AudioContext || window.webkitAudioContext
-      if (!AC) throw 0
-      // 다른 주소(클라우드)의 곡은 CORS 허용 모드여야 증폭기를 거쳐도 소리가 난다
-      var remote = audio.currentSrc && audio.currentSrc.indexOf('blob:') !== 0
-      if (remote) { var at = audio.currentTime, was = !audio.paused; audio.crossOrigin = 'anonymous'; audio.load(); audio.addEventListener('loadedmetadata', function f() { audio.removeEventListener('loadedmetadata', f); try { audio.currentTime = at } catch (e) {} if (was) audio.play().catch(function () {}) }) }
-      else audio.crossOrigin = 'anonymous'
-      actx = new AC()
-      var srcNode = actx.createMediaElementSource(audio)
-      gainNode = actx.createGain()
-      srcNode.connect(gainNode); gainNode.connect(actx.destination)
-      return true
-    } catch (e) { graphFailed = true; gainNode = null; return false }
-  }
-  function ctxResume() { try { if (actx && actx.state !== 'running') actx.resume() } catch (e) {} }
-  function applyVol() {
-    if (volVal >= 1 && !gainNode) { try { audio.volume = 1 } catch (e) {} }
-    else if (ensureGraph()) { gainNode.gain.value = volVal; ctxResume() }
-    else { try { audio.volume = volVal } catch (e) {} }   // 증폭기를 못 쓰면 PC·안드로이드용 기본 방식
-    $('vol').value = Math.round(volVal * 100)
-    $('volPct').textContent = Math.round(volVal * 100) + '%'
-    $('btnVol').innerHTML = ic(volVal === 0 ? 'volmute' : 'vol')
-    $('btnVol').title = volVal === 0 ? '음소거 해제' : '음소거'
-    try { localStorage.setItem('okay-music-vol', String(volVal)) } catch (e) {}
-  }
-  $('vol').addEventListener('input', function () { volVal = $('vol').value / 100; if (volVal > 0) volPrev = volVal; applyVol() })
-  $('btnVol').onclick = function () { if (volVal > 0) { volPrev = volVal; volVal = 0 } else volVal = volPrev || 1; applyVol() }
-  audio.addEventListener('play', ctxResume)
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) ctxResume() })
-  applyVol()
 
   // 시크바를 꾹 눌러 옮기는 동안, 손가락 위에 지금 위치(시간)를 크게 보여준다
   function showSeekTip() {
