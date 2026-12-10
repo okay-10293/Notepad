@@ -96,7 +96,7 @@
     .mbtn.main { color: var(--ink); }
     .mbtn.main svg { width: 22px; height: 22px; }
       .card:has(> .vol) { position: relative; }
-    .vol { position: absolute; top: 0.8rem; right: 0.9rem; display: flex; align-items: center; gap: 0.3rem; z-index: 2; }
+    .vol { position: absolute; top: 1.05rem; right: 0.9rem; display: flex; align-items: center; gap: 0.3rem; z-index: 2; }
     .vol .cbtn { width: 28px; height: 28px; flex: none; }
     .vol .cbtn svg { width: 16px; height: 16px; }
     .vol input { flex: none; width: 84px; }
@@ -1049,10 +1049,10 @@
 
   // ── 다른 오케이 스튜디오 화면으로 이동해도 노래가 끊기지 않게 ──
   // 페이지를 떠나면 소리가 멈추므로, 이 화면은 그대로 둔 채 이동할 화면을 그 위에 프레임으로 열고 아래에 작은 노래바를 띄운다.
-  var host = $('host'), frame = $('hostFrame'), hostOpen = false
+  var host = $('host'), frame = $('hostFrame'), hostOpen = false, hostFromBase = false
   function openHost(url) {
     // 주소창도 이동한 화면의 주소로 바꿔 둔다 (새로고침하면 그 화면이 다시 열리도록)
-    if (!hostOpen) { try { history.pushState({ okayHost: 1 }, '', url) } catch (e) { try { history.pushState({ okayHost: 1 }, '') } catch (e2) {} } }
+    if (!hostOpen) { hostFromBase = !!(history.state && history.state.okayBase); try { history.pushState({ okayHost: 1 }, '', url) } catch (e) { try { history.pushState({ okayHost: 1 }, '') } catch (e2) {} } }
     hostOpen = true
     host.hidden = false
     document.documentElement.style.overflow = 'hidden'
@@ -1065,7 +1065,8 @@
     document.documentElement.style.overflow = ''
     frame.src = 'about:blank'
     // 주소를 다시 뮤직으로 (뒤로가기로 닫은 경우는 이미 돌아와 있다)
-    try { if (history.state && history.state.okayHost) history.back() } catch (e) {}
+    try { if (history.state && history.state.okayHost) { skipBase = !!(hostFromBase); history.back() } } catch (e) {}
+    hostFromBase = false
     try { sessionStorage.setItem('okay-page', '/music') } catch (e) {}
   }
   // 프레임 안에서 다른 화면으로 옮겨 다녀도 주소를 따라간다
@@ -1077,7 +1078,22 @@
     } catch (e) {}
   })
   window.OkayMusicHost = { close: function () { setTimeout(closeHost, 0) } }
-  window.addEventListener('popstate', function (e) { if (hostOpen && !(e.state && e.state.okayHost)) closeHost() })
+  // 뒤로가기(브라우저 뒤로 버튼)로 메인 화면에 갈 때도 노래가 끊기지 않게:
+  // 시작할 때 기록 한 칸(okayTop)을 더 쌓아 두고, 뒤로가기를 누르면 재생 중일 땐 페이지를 떠나는 대신 메인 화면을 위에 덮어서 연다.
+  var skipBase = false
+  try { history.replaceState({ okayBase: 1 }, ''); history.pushState({ okayTop: 1 }, '') } catch (e) {}
+  function pushTop() { try { history.pushState({ okayTop: 1 }, '') } catch (e) {} }
+  window.addEventListener('popstate', function (e) {
+    var st = e.state
+    if (st && st.okayBase) {
+      if (skipBase) { skipBase = false; pushTop(); return }                         // 덮은 화면을 닫느라 한 칸 되돌아온 것
+      if (hostOpen) { hostOpen = false; host.hidden = true; document.documentElement.style.overflow = ''; frame.src = 'about:blank'; pushTop(); return }
+      if (cur !== -1 && !audio.paused) { openHost('/'); return }                    // 재생 중이면 메인 화면을 덮어서 보여준다
+      setTimeout(function () { try { history.back() } catch (x) {} }, 30)            // 재생 중이 아니면 그냥 떠난다
+      return
+    }
+    if (hostOpen && !(st && st.okayHost)) closeHost()
+  })
   $('miniInfo').onclick = closeHost
   $('miniPlay').onclick = toggle
   $('miniNext').onclick = function () { next(false) }
