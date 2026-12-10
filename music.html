@@ -40,7 +40,7 @@
     .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 1.1rem; }
     #nowTitle { font-size: 1.05rem; font-weight: 600; word-break: break-all; min-height: 1.5em; }
     #nowSub { font-size: 0.78rem; color: var(--ink-3); margin-top: 0.15rem; }
-    .seek { display: flex; align-items: center; gap: 0.6rem; margin: 0.9rem 0 0.4rem; font-size: 0.72rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+    .seek { position: relative; display: flex; align-items: center; gap: 0.6rem; margin: 0.9rem 0 0.4rem; font-size: 0.72rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
     input[type=range] { flex: 1; accent-color: var(--accent); height: 28px; }
     .ctrl { display: flex; align-items: center; justify-content: center; gap: 0.6rem; }
     button { font-family: inherit; cursor: pointer; border: 1px solid var(--border); background: var(--bg); color: var(--ink); border-radius: 8px; }
@@ -95,6 +95,8 @@
     .mbtn svg { width: 18px; height: 18px; }
     .mbtn.main { color: var(--ink); }
     .mbtn.main svg { width: 22px; height: 22px; }
+      .seek-tip { position: absolute; bottom: 100%; left: 0; transform: translateX(-50%); margin-bottom: 6px; padding: 5px 10px; border-radius: 10px; background: var(--ink, #111); color: var(--bg, #fff); font-size: 0.9rem; font-weight: 600; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .1s; }
+    .seek-tip.on { opacity: 1; }
   </style>
 </head>
 <body>
@@ -113,6 +115,7 @@
     <div class="seek">
       <span id="tCur">0:00</span>
       <input type="range" id="seek" min="0" max="1000" value="0" />
+      <div class="seek-tip" id="seekTip"></div>
       <span id="tDur">0:00</span>
     </div>
     <div class="ctrl">
@@ -625,6 +628,18 @@
   })
   audio.addEventListener('playing', function () { errStreak = 0; skipN = 0 })
 
+  // 시크바를 꾹 눌러 옮기는 동안, 손가락 위에 지금 위치(시간)를 크게 보여준다
+  function showSeekTip() {
+    var sk = $('seek'), tip = $('seekTip'); if (!audio.duration) return
+    var v = sk.value / 1000, w = sk.offsetWidth - 20
+    tip.textContent = fmt(v * audio.duration) + ' / ' + fmt(audio.duration)
+    tip.style.left = (sk.offsetLeft + 10 + v * w) + 'px'
+    tip.classList.add('on')
+  }
+  function hideSeekTip() { $('seekTip').classList.remove('on') }
+  ;['pointerdown', 'touchstart'].forEach(function (t) { $('seek').addEventListener(t, showSeekTip, { passive: true }) })
+  ;['pointerup', 'pointercancel', 'touchend', 'touchcancel', 'change'].forEach(function (t) { $('seek').addEventListener(t, hideSeekTip) })
+  $('seek').addEventListener('input', showSeekTip)
   $('seek').addEventListener('input', function () {
     if (audio.duration) audio.currentTime = $('seek').value / 1000 * audio.duration
   })
