@@ -1049,7 +1049,7 @@
 
   // ── 다른 오케이 스튜디오 화면으로 이동해도 노래가 끊기지 않게 ──
   // 페이지를 떠나면 소리가 멈추므로, 이 화면은 그대로 둔 채 이동할 화면을 그 위에 프레임으로 열고 아래에 작은 노래바를 띄운다.
-  var host = $('host'), frame = $('hostFrame'), hostOpen = false, hostFromBase = false
+  var host = $('host'), frame = $('hostFrame'), hostOpen = false, hostFromBase = false, hostWatch = 0, hostLoaded = false
   function openHost(url) {
     // 주소창도 이동한 화면의 주소로 바꿔 둔다 (새로고침하면 그 화면이 다시 열리도록)
     if (!hostOpen) { hostFromBase = !!(history.state && history.state.okayBase); try { history.pushState({ okayHost: 1 }, '', url) } catch (e) { try { history.pushState({ okayHost: 1 }, '') } catch (e2) {} } }
@@ -1057,6 +1057,9 @@
     host.hidden = false
     document.documentElement.style.overflow = 'hidden'
     frame.src = url
+    // 프레임이 오래 안 뜨면(사파리가 로딩을 멈춘 경우) 한 번 다시 불러온다
+    clearTimeout(hostWatch); hostLoaded = false
+    hostWatch = setTimeout(function () { if (hostOpen && !hostLoaded) { frame.src = 'about:blank'; setTimeout(function () { if (hostOpen) frame.src = url }, 50) } }, 6000)
   }
   function closeHost() {
     if (!hostOpen) return
@@ -1072,6 +1075,7 @@
   // 프레임 안에서 다른 화면으로 옮겨 다녀도 주소를 따라간다
   frame.addEventListener('load', function () {
     if (!hostOpen) return
+    if (frame.src !== 'about:blank' && frame.getAttribute('src') !== 'about:blank') hostLoaded = true
     try {
       var l = frame.contentWindow.location
       if (l.origin === location.origin && l.pathname !== '/blank') history.replaceState({ okayHost: 1 }, '', l.pathname + l.search + l.hash)
@@ -1088,7 +1092,8 @@
     if (st && st.okayBase) {
       if (skipBase) { skipBase = false; pushTop(); return }                         // 덮은 화면을 닫느라 한 칸 되돌아온 것
       if (hostOpen) { hostOpen = false; host.hidden = true; document.documentElement.style.overflow = ''; frame.src = 'about:blank'; pushTop(); return }
-      if (cur !== -1 && !audio.paused) { openHost('/'); return }                    // 재생 중이면 메인 화면을 덮어서 보여준다
+      // 재생 중이면 메인 화면을 덮어서 보여준다. 기록 이동(popstate)이 끝난 뒤에 프레임을 열어야 사파리가 프레임 로딩을 멈추지 않는다.
+      if (cur !== -1 && !audio.paused) { setTimeout(function () { openHost('/') }, 60); return }
       setTimeout(function () { try { history.back() } catch (x) {} }, 30)            // 재생 중이 아니면 그냥 떠난다
       return
     }
