@@ -456,7 +456,8 @@
   // ── 담기 시트: 'new' 새로 만들기 / 'tr' 이 곡을 어느 플레이리스트에 / 'pl' 이 플레이리스트에 어떤 곡을 ──
   var sheet = { mode: null, ref: null }
   function openSheet(mode, ref) {
-    sheet.mode = mode; sheet.ref = ref
+    sheet.mode = mode; sheet.ref = ref; sheet.pick = {}
+    if (mode === 'tr') playlists.forEach(function (p) { sheet.pick[p.id] = plHas(p, ref) })
     $('sheet').hidden = false
     renderSheet()
     if (mode === 'new') setTimeout(function () { var i = $('shInput'); if (i) i.focus() }, 60)
@@ -488,14 +489,23 @@
       body.innerHTML = '<div class="shmsg">이름을 정하면 바로 곡을 담을 수 있어요.</div>'
       foot.appendChild(shNew('만들기', function (np) { setActive(np.id); openSheet('pl', np.id) }))
     } else if (m === 'tr') {
+      // 여기서는 체크만 해 두고, 아래 '추가'를 눌러야 반영된다 (닫으면 그대로)
       var k = sheet.ref, tt = null
       tracks.forEach(function (t) { if (tkey(t) === k) tt = t })
       $('shTitle').textContent = '플레이리스트에 담기'; $('shSub').textContent = tt ? label(tt) : ''
-      if (!playlists.length) body.innerHTML = '<div class="shmsg">아직 플레이리스트가 없어요.<br>아래에서 새로 만들어 담아보세요.</div>'
-      playlists.forEach(function (pl) {
-        body.appendChild(shRow(pl.name, idxOf(pl.id).length + '곡', plHas(pl, k), function () { if (plHas(pl, k) && !askOut(pl, tt)) return; plToggle(pl, k); renderSheet(); render() }))
-      })
-      foot.appendChild(shNew('만들고 담기', function (np) { plToggle(np, k); renderSheet(); render() }))
+      if (!playlists.length) body.innerHTML = '<div class="shmsg">아직 플레이리스트가 없어요.<br>목록의 <b>새 플레이리스트</b>로 먼저 만들어 주세요.</div>'
+      else {
+        playlists.forEach(function (pl) {
+          var on = sheet.pick[pl.id]
+          body.appendChild(shRow(pl.name, idxOf(pl.id).length + '곡', on, function () { sheet.pick[pl.id] = !on; renderSheet() }))
+        })
+        var ok = document.createElement('button'); ok.type = 'button'; ok.className = 'shbtn'; ok.id = 'shAdd'; ok.style.width = '100%'; ok.textContent = '추가'
+        ok.onclick = function () {
+          playlists.forEach(function (pl) { if (!!sheet.pick[pl.id] !== plHas(pl, k)) plToggle(pl, k) })
+          closeSheet()
+        }
+        foot.appendChild(ok)
+      }
     } else if (m === 'pl') {
       var p = plById(sheet.ref)
       if (!p) { closeSheet(); return }
@@ -503,7 +513,7 @@
       if (!tracks.length) body.innerHTML = '<div class="shmsg">아직 곡이 없어요.<br>먼저 곡을 추가해 주세요.</div>'
       tracks.forEach(function (t) {
         var kk = tkey(t)
-        body.appendChild(shRow(label(t), t.size ? mb(t.size) : '', plHas(p, kk), function () { if (plHas(p, kk) && !askOut(p, t)) return; plToggle(p, kk); renderSheet(); render() }))
+        body.appendChild(shRow(label(t), t.size ? mb(t.size) : '', plHas(p, kk), function () { plToggle(p, kk); renderSheet(); render() }))
       })
       var c = document.createElement('span'); c.className = 'shcount'; c.textContent = idxOf(p.id).length + '곡 담김'
       var d = document.createElement('button'); d.type = 'button'; d.className = 'shbtn'; d.textContent = '완료'; d.onclick = closeSheet
