@@ -1,7 +1,7 @@
 // 오케이 스튜디오 오프라인용 Service Worker
 // 허브(/), 뮤직, PDF 오프너 페이지와 그 페이지가 쓰는 라이브러리만 캐시한다.
 // 그 외 요청(노트패드 본체, Supabase 데이터 등)은 건드리지 않고 그대로 네트워크로 보낸다.
-const CACHE = 'okay-studio-v34'
+const CACHE = 'okay-studio-v35'
 const PDFJS = '3.11.174'
 const LIBS = [
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
@@ -19,10 +19,11 @@ const PAGES = {
 }
 const ALIAS = { '/music.html': '/music', '/pdf.html': '/pdf', '/draw.html': '/draw' }
 
-// 리다이렉트된 응답은 페이지 이동(navigation)에 그대로 쓸 수 없어서 새 Response로 감싸 flag를 떼어낸다.
+// 페이지 응답은 본문을 메모리로 다 읽어서 새 Response로 만든다.
+// - 리다이렉트된 응답은 페이지 이동(navigation)에 그대로 쓸 수 없어서 flag를 떼어내야 한다.
+// - 사파리는 캐시/Blob에 걸쳐 있는 본문을 그대로 넘기면, 그사이 캐시가 지워지거나 덮어써질 때 "WebKitBlobResource 오류 1"로 페이지를 못 연다.
 async function cleanResponse(res) {
-  if (!res.redirected) return res
-  const body = await res.blob()
+  const body = await res.arrayBuffer()
   return new Response(body, { status: 200, statusText: 'OK', headers: res.headers })
 }
 async function putPage(cache, key, res) {
@@ -96,7 +97,7 @@ self.addEventListener('fetch', (event) => {
       // 페이지: 네트워크 우선(3초 안에 응답하면 최신 화면), 느리거나 오프라인이면 저장된 화면
       const r = await Promise.race([refresh, new Promise((res) => setTimeout(() => res(null), 3000))])
       if (r && r.ok) return await cleanResponse(r)
-      if (cached) { event.waitUntil(refresh); return cached }
+      if (cached) { const page = await cleanResponse(cached); event.waitUntil(refresh); return page }
       const late = await refresh
       return late ? await cleanResponse(late) : new Response('오프라인이고 아직 저장된 페이지가 없어요.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } })
     }
