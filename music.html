@@ -572,7 +572,7 @@
       var u = URL.createObjectURL(blob), a = document.createElement('a')
       a.href = u; a.download = fn; a.style.display = 'none'
       document.body.appendChild(a); a.click()
-      setTimeout(function () { URL.revokeObjectURL(u); a.remove() }, 4000)
+      setTimeout(function () { URL.revokeObjectURL(u); a.remove() }, 60000)
       setSync('')
     } catch (e) {
       setSync('"' + label(t) + '" 다운로드에 실패했어요 (' + (e && e.message ? e.message : e) + ')')
@@ -614,7 +614,6 @@
       li.querySelector('.pl').onclick = function () { openSheet('tr', tkey(t)) }
       li.querySelector('.rm').onclick = function () { if (inPl) { plToggle(plById(activePl), tkey(t)); render() } else removeTrack(i) }
       bindDrag(li.querySelector('.grip'), li, n)
-      bindDrag(li.querySelector('.grip'), li, i)
       ul.appendChild(li)
     })
     var total = tracks.reduce(function (a, t) { return a + t.size }, 0)
