@@ -458,7 +458,8 @@
       if (c && (c.u || now - c.at < 864e5)) { if (c.u && !thumbMap[it.key]) { thumbMap[it.key] = c.u; found = true } return }
       try {
         const l = await sb.storage.from('images').list(user.id + '/' + id, { limit: 20 })
-        const f = (l.data || []).find(o => /\.(jpe?g|png|gif|webp)$/i.test(o.name))
+        const rows = l.data || [], hid = new Set(rows.filter(o => o.name.endsWith('.hide.json')).map(o => o.name.slice(0, -10)))   // 썸네일 숨김으로 표시한 파일은 제외
+        const f = rows.find(o => /\.(jpe?g|png|gif|webp)$/i.test(o.name) && !hid.has(o.name))
         const u = f ? sb.storage.from('images').getPublicUrl(user.id + '/' + id + '/' + f.name).data.publicUrl : ''
         cache[id] = { u, at: now }; changed = true
         if (u) { thumbMap[it.key] = u; found = true }

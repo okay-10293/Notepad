@@ -331,6 +331,7 @@
   var dragging = false
   var badUp = {}   // 올리지 못한 곡 id → 이유 (목록에 표시)
   function render() {
+    syncCur()
     if (dragging) return
     var ul = $('list')
     ul.innerHTML = ''
@@ -430,7 +431,23 @@
     })
   }
 
+  // 재생 중인 곡을 '번호(cur)'가 아니라 곡 자체로 기억해 둔다.
+  // 동기화·삭제·정렬 등으로 목록이 바뀌면 같은 번호가 다른 곡을 가리켜서, 소리는 그대로인데 제목만 다른 곡으로 바뀌어 보이는 문제가 있었다.
+  var curTid = null, curRk = null
+  function tid(t) { return t.id !== undefined ? 'i' + t.id : 'r' + t.rid }
+  function markCur() { var t = tracks[cur]; if (t) { curTid = tid(t); curRk = tkey(t) } else { curTid = curRk = null } }
+  function syncCur() {
+    if (curTid === null || cur === -1) return
+    var t = tracks[cur]
+    if (t && (tid(t) === curTid || tkey(t) === curRk)) { curTid = tid(t); curRk = tkey(t); return }
+    for (var k = 0; k < tracks.length; k++) {
+      if (tid(tracks[k]) === curTid || tkey(tracks[k]) === curRk) { cur = k; curTid = tid(tracks[k]); curRk = tkey(tracks[k]); return }
+    }
+    // 목록에서 사라진 곡(삭제 등): 소리는 그대로 두고 번호만 비운다
+    cur = -1; curTid = curRk = null
+  }
   function updateNow() {
+    syncCur()
     var t = tracks[cur]
     $('nowTitle').textContent = t ? label(t) : '재생 중인 곡 없음'
     $('nowSub').textContent = t ? ((cur + 1) + ' / ' + tracks.length) : ''
@@ -449,12 +466,13 @@
     if (!fromPrev && cur !== -1 && tracks[cur] && cur !== i) { hist.push(tracks[cur].id); if (hist.length > 300) hist.shift() }
     var t = tracks[i], src = t.blob ? '' : remoteUrl(t)
     if (!t.blob && !src) {
-      cur = i; updateNow(); render()
+      cur = i; markCur(); updateNow(); render()
       setSync(navigator.onLine ? '연결 중이에요. 잠시 후 다시 눌러 주세요' : '오프라인이라 아직 기기에 저장되지 않은 곡은 재생할 수 없어요')
       if (++skipN <= tracks.length) next(true)
       return
     }
     cur = i
+    markCur()
     played[t.id] = 1
     addRecent({ t: 'music', key: 'music', title: label(t), url: '/music.html' }, uid)
     if (objUrl) { URL.revokeObjectURL(objUrl); objUrl = null }
@@ -467,6 +485,7 @@
     updateNow(); render()
   }
   function nextIndex(auto) {
+    syncCur()
     if (!tracks.length) return -1
     if (shuffle && tracks.length > 1) {
       if (repeat === 'all') {
@@ -583,7 +602,7 @@
     var t = tracks[i], src = t.blob ? '' : remoteUrl(t)
     if (!t.blob && !src) return   // 오프라인이면서 이 기기에 없는 곡이면 나중에 다시 시도
     lastDone = true
-    cur = i; played[t.id] = 1
+    cur = i; markCur(); played[t.id] = 1
     if (objUrl) { URL.revokeObjectURL(objUrl); objUrl = null }
     if (t.blob) { objUrl = URL.createObjectURL(t.blob); audio.src = objUrl } else { audio.src = src }
     audio.loop = (repeat === 'one')
@@ -772,7 +791,7 @@
     tx('readwrite', function (s) { return s.delete(t.id) }).then(loadAll).then(function () {
       delete titles[t.id]; saveTitles()
       flushPending()
-      if (i === cur) { audio.pause(); audio.removeAttribute('src'); cur = -1 }
+      if (i === cur) { audio.pause(); audio.removeAttribute('src'); cur = -1; curTid = curRk = null }
       else if (i < cur) cur--
       render(); updateNow()
     })
@@ -857,7 +876,7 @@
     var idx = -1
     tracks.forEach(function (t, i) { if (t.id === id) idx = i })
     if (idx === -1 && cur !== -1) { audio.pause(); audio.removeAttribute('src'); idx = -1 }
-    cur = idx
+    cur = idx; markCur()
   }
 
   function initSync() {

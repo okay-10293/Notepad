@@ -2257,6 +2257,17 @@ ${body}`
       if (hidden) await bk.remove([hideKey(path)])
       else { const { error } = await bk.upload(hideKey(path), new Blob(['{}'], { type: 'application/json' }), { upsert: true, contentType: 'application/json' }); if (error) throw error }
     } catch (e) { alert('썸네일 숨김 설정에 실패했어요: ' + (e && e.message ? e.message : String(e))); return }
+    // 메인 화면의 썸네일 정보도 같이 정리한다 (노트 썸네일 캐시, 최근 목록의 이미지 썸네일)
+    try {
+      const nid = activeNote && activeNote.id
+      const c = JSON.parse(localStorage.getItem('okay-note-thumb') || '{}'); if (nid && c[nid]) { delete c[nid]; localStorage.setItem('okay-note-thumb', JSON.stringify(c)) }
+      if (!hidden) {
+        const url = sb.storage.from('images').getPublicUrl(path).data.publicUrl
+        const r = JSON.parse(localStorage.getItem('okay-recent') || '[]'); let ch = false
+        r.forEach(x => { if (x.key === 'img:' + url && x.thumb) { x.thumb = ''; ch = true } })
+        if (ch) localStorage.setItem('okay-recent', JSON.stringify(r))
+      }
+    } catch (e) {}
     if (activeNote) { await loadAttachments(activeNote.id); applyThumb(activeNote.id) }
   }
 
