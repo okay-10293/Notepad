@@ -104,6 +104,63 @@
     .card:has(> .vol) #nowTitle { padding-right: 140px; }
     .seek-tip { position: absolute; bottom: 100%; left: 0; transform: translateX(-50%); margin-bottom: 6px; padding: 5px 10px; border-radius: 10px; background: var(--ink, #111); color: var(--bg, #fff); font-size: 0.9rem; font-weight: 600; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .1s; }
     .seek-tip.on { opacity: 1; }
+    /* ── 플레이리스트 ── */
+    .pls { display: flex; gap: 0.4rem; overflow-x: auto; margin: -0.1rem -0.1rem 0; padding: 0.1rem; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    .pls::-webkit-scrollbar { display: none; }
+    .chip { flex: none; display: inline-flex; align-items: center; gap: 0.35rem; max-width: 13rem; padding: 0.42rem 0.85rem; border-radius: 999px; font-size: 0.82rem; font-weight: 600; color: var(--ink-2); background: var(--bg); }
+    .chip .cn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .chip .cc { font-size: 0.7rem; font-weight: 500; opacity: 0.6; font-variant-numeric: tabular-nums; }
+    .chip.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+    .chip.add { color: var(--ink-3); border-style: dashed; }
+    .chip svg { width: 14px; height: 14px; }
+    .plbar { display: flex; flex-direction: column; gap: 0.6rem; margin-top: 0.9rem; padding: 0.8rem; background: var(--accent-light); border-radius: 8px; }
+    .plbar[hidden] { display: none; }
+    .plhead { display: flex; align-items: baseline; gap: 0.5rem; min-width: 0; }
+    .plname { font-size: 1rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .plcount { font-size: 0.74rem; color: var(--ink-2); flex-shrink: 0; }
+    .plact { display: flex; align-items: center; gap: 0.4rem; }
+    .pbtn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; height: 36px; padding: 0 0.75rem; font-size: 0.82rem; font-weight: 600; border-radius: 8px; }
+    .pbtn svg { width: 14px; height: 14px; }
+    .pbtn.pri { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+    .cbtn.sm { width: 36px; height: 36px; flex: none; }
+    .cbtn.sm svg { width: 17px; height: 17px; }
+    .plact .cbtn.sm { background: var(--bg); border-color: var(--border); }
+    #list { margin-top: 0.5rem; }
+    #list:empty { display: none; }
+    li { gap: 0.35rem; }
+    li .meta { flex: 1; min-width: 0; cursor: pointer; }
+    li .meta .name { display: block; }
+    li .meta .size { display: block; margin-top: 0.12rem; }
+    li .meta .size:empty { display: none; }
+    li .del { width: 32px; height: 32px; }
+    #sheet { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; background: rgba(0,0,0,0.45); }
+    #sheet[hidden] { display: none; }
+    .sheet-box { width: 100%; max-width: 640px; max-height: 82vh; max-height: 82dvh; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-bottom: 0; border-radius: 14px 14px 0 0; padding-bottom: env(safe-area-inset-bottom); animation: shup 0.18s ease-out; }
+    @keyframes shup { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { .sheet-box { animation: none; } }
+    .sh-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.9rem 0.7rem 0.5rem 1.2rem; }
+    .sh-head > div { min-width: 0; }
+    #shTitle { font-size: 1rem; font-weight: 700; }
+    #shSub { font-size: 0.76rem; color: var(--ink-3); margin-top: 0.15rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #shSub:empty { display: none; }
+    .sh-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 0.6rem; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+    .shrow { display: flex; align-items: center; gap: 0.75rem; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: transparent; padding: 0.75rem 0.6rem; }
+    .shrow:last-child { border-bottom: 0; }
+    .shtx { flex: 1; min-width: 0; }
+    .shn { display: block; font-size: 0.9rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .shs { display: block; font-size: 0.72rem; color: var(--ink-3); margin-top: 0.1rem; }
+    .shs:empty { display: none; }
+    .ck { width: 22px; height: 22px; flex: none; border-radius: 50%; border: 1.5px solid var(--ink-3); display: inline-flex; align-items: center; justify-content: center; color: var(--on-accent); }
+    .shrow.on .ck { background: var(--accent); border-color: var(--accent); }
+    .ck svg { width: 13px; height: 13px; stroke-width: 3.2; }
+    .sh-foot { display: flex; align-items: center; gap: 0.5rem; padding: 0.7rem 1rem 0.8rem; border-top: 1px solid var(--border); }
+    .sh-foot:empty { display: none; }
+    .shnew { display: flex; gap: 0.5rem; width: 100%; }
+    .shnew input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 0.6rem 0.8rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--ink); outline: none; }
+    .shnew input:focus { border-color: var(--accent); }
+    .shbtn { padding: 0.6rem 1rem; font-size: 0.88rem; font-weight: 600; background: var(--accent); color: var(--on-accent); border-color: var(--accent); white-space: nowrap; }
+    .shcount { flex: 1; font-size: 0.8rem; color: var(--ink-2); }
+    .shmsg { padding: 1.4rem 0.8rem; text-align: center; color: var(--ink-3); font-size: 0.85rem; line-height: 1.7; }
   </style>
 </head>
 <body>
@@ -153,6 +210,16 @@
   </div>
 
   <div class="card">
+    <div class="pls" id="pls"></div>
+    <div class="plbar" id="plbar" hidden>
+      <div class="plhead"><div class="plname" id="plName"></div><div class="plcount" id="plCount"></div></div>
+      <div class="plact">
+        <button type="button" class="pbtn pri" id="plPlay"></button>
+        <button type="button" class="pbtn" id="plAdd"></button>
+        <button type="button" class="cbtn sm" id="plRen" title="이름 수정" aria-label="플레이리스트 이름 수정"></button>
+        <button type="button" class="cbtn sm" id="plDel" title="플레이리스트 삭제" aria-label="플레이리스트 삭제"></button>
+      </div>
+    </div>
     <ul id="list"></ul>
   </div>
 </div>
@@ -165,6 +232,17 @@
     <button type="button" class="mbtn" id="miniPrev" aria-label="이전"></button>
     <button type="button" class="mbtn main" id="miniPlay" aria-label="재생/일시정지"></button>
     <button type="button" class="mbtn" id="miniNext" aria-label="다음"></button>
+  </div>
+</div>
+
+<div id="sheet" hidden>
+  <div class="sheet-box" role="dialog" aria-modal="true" aria-labelledby="shTitle">
+    <div class="sh-head">
+      <div><div id="shTitle"></div><div id="shSub"></div></div>
+      <button type="button" class="cbtn sm" id="shClose" title="닫기" aria-label="닫기"></button>
+    </div>
+    <div class="sh-body" id="shBody"></div>
+    <div class="sh-foot" id="shFoot"></div>
   </div>
 </div>
 
@@ -198,7 +276,9 @@
     eq:      ['st', '<path d="M5 20V10M12 20V4M19 20v-7"/>'],
     check:   ['st', '<path d="M20 6 9 17l-5-5"/>'],
     grip:    ['fl', '<circle cx="9" cy="5" r="1.7"/><circle cx="15" cy="5" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="19" r="1.7"/><circle cx="15" cy="19" r="1.7"/>'],
-    cloud:   ['st', '<path d="M18 10a6 6 0 0 0-11.6-2A4.5 4.5 0 0 0 7 17h11a3.5 3.5 0 0 0 0-7z"/>']
+    cloud:   ['st', '<path d="M18 10a6 6 0 0 0-11.6-2A4.5 4.5 0 0 0 7 17h11a3.5 3.5 0 0 0 0-7z"/>'],
+    trash:   ['st', '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/>'],
+    listplus:['st', '<path d="M3 6h12M3 12h8M3 18h8"/><path d="M17 14v6M14 17h6"/>']
   }
   function ic(n) { var d = ICONS[n]; return '<svg viewBox="0 0 24 24" class="' + d[0] + '" aria-hidden="true">' + d[1] + '</svg>' }
   document.querySelectorAll('[data-ic]').forEach(function (el) { el.innerHTML = ic(el.getAttribute('data-ic')) })
@@ -285,6 +365,178 @@
   }
   function label(t) { return titles[t.id] || t.title || clean(t.name) }
 
+  // ── 플레이리스트 ──
+  // 플레이리스트는 곡 키(tkey)의 순서 목록이다. 곡 파일은 건드리지 않고 키만 담기 때문에, 곡이 서버에 올라가거나 기기로 내려받아져도 그대로 유지된다.
+  // '보고 있는 목록'(activePl)과 '재생 순서가 따르는 목록'(playPl)은 따로 둔다: 다른 목록을 구경하는 동안에도 재생 중인 목록이 이어진다.
+  var PL_KEY = 'okay-music-playlists', PLDIRTY_KEY = 'okay-music-playlists-dirty', PLACT_KEY = 'okay-music-pl-active'
+  var playlists = lsGet(PL_KEY, [])
+  if (!Array.isArray(playlists)) playlists = []
+  var activePl = lsGet(PLACT_KEY, null)
+  var playPl = null
+  if (activePl && !plById(activePl)) activePl = null
+  var plTimer = null
+  function plById(id) { for (var i = 0; i < playlists.length; i++) if (playlists[i].id === id) return playlists[i]; return null }
+  function plHas(p, k) { return p.keys.indexOf(k) !== -1 }
+  function savePl() {
+    lsSet(PL_KEY, playlists); lsSet(PLDIRTY_KEY, true)
+    clearTimeout(plTimer); plTimer = setTimeout(pushPlaylists, 800)
+  }
+  function plCreate(name) {
+    name = (name || '').trim()
+    if (!name) return null
+    var p = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: name.slice(0, 40), keys: [] }
+    playlists.push(p); savePl()
+    return p
+  }
+  function plToggle(p, k) { var i = p.keys.indexOf(k); if (i === -1) p.keys.push(k); else p.keys.splice(i, 1); savePl() }
+  function plPurge(k) {   // 곡이 지워지면 모든 플레이리스트에서도 뺀다
+    if (!k) return
+    var ch = false
+    playlists.forEach(function (p) { var i = p.keys.indexOf(k); if (i > -1) { p.keys.splice(i, 1); ch = true } })
+    if (ch) savePl()
+  }
+  function plReplaceKey(a, b) {   // 곡이 서버에 올라가 키가 'l:번호' → 서버 파일명으로 바뀔 때
+    var ch = false
+    playlists.forEach(function (p) {
+      var i = p.keys.indexOf(a); if (i === -1) return
+      if (p.keys.indexOf(b) === -1) p.keys[i] = b; else p.keys.splice(i, 1)
+      ch = true
+    })
+    if (ch) savePl()
+  }
+  // 목록(전체 또는 플레이리스트)에 보이는 곡의 번호(tracks 안)를 순서대로
+  function idxOf(id) {
+    var p = id && plById(id), out = []
+    if (!p) { tracks.forEach(function (t, i) { out.push(i) }); return out }
+    var m = {}; tracks.forEach(function (t, i) { m[tkey(t)] = i })
+    p.keys.forEach(function (k) { if (m[k] !== undefined) out.push(m[k]) })
+    return out
+  }
+  function viewRows() { return idxOf(activePl) }
+  function scope() { var s = idxOf(playPl); return s.length ? s : idxOf(null) }   // 다음/이전 곡이 도는 범위
+  function moveRow(from, to) {
+    var p = activePl && plById(activePl)
+    if (!p) { moveTrack(from, to); return }
+    var vis = viewRows().map(function (i) { return tkey(tracks[i]) })
+    if (from === to || from < 0 || to < 0 || from >= vis.length || to >= vis.length) return
+    var k = vis.splice(from, 1)[0]; vis.splice(to, 0, k)
+    p.keys = vis.concat(p.keys.filter(function (x) { return vis.indexOf(x) === -1 && x !== k })); savePl()
+  }
+  function playFromList(i, inPl) {
+    var np = inPl ? activePl : null
+    if (np !== playPl) { playPl = np; resetBag(); hist = [] }
+    skipN = 0; play(i)
+  }
+  function setActive(id) {
+    activePl = id && plById(id) ? id : null
+    lsSet(PLACT_KEY, activePl); render()
+    var on = $('pls').querySelector('.on')
+    if (on && on.scrollIntoView) { try { on.scrollIntoView({ inline: 'center', block: 'nearest' }) } catch (e) {} }
+  }
+  function renderPls() {
+    var box = $('pls'), bar = $('plbar')
+    box.innerHTML = ''
+    function chip(name, count, on, fn, cls) {
+      var b = document.createElement('button'); b.type = 'button'
+      b.className = 'chip' + (on ? ' on' : '') + (cls ? ' ' + cls : '')
+      var n = document.createElement('span'); n.className = 'cn'; n.textContent = name; b.appendChild(n)
+      if (count !== null) { var c = document.createElement('span'); c.className = 'cc'; c.textContent = count; b.appendChild(c) }
+      b.onclick = fn; box.appendChild(b)
+      return b
+    }
+    chip('전체', tracks.length, !activePl, function () { setActive(null) })
+    playlists.forEach(function (p) { chip(p.name, idxOf(p.id).length, activePl === p.id, function () { setActive(p.id) }) })
+    chip('새 플레이리스트', null, false, function () { openSheet('new') }, 'add').insertAdjacentHTML('afterbegin', ic('plus'))
+    var p = activePl && plById(activePl)
+    bar.hidden = !p
+    if (p) { $('plName').textContent = p.name; $('plCount').textContent = idxOf(p.id).length + '곡' }
+  }
+
+  // ── 담기 시트: 'new' 새로 만들기 / 'tr' 이 곡을 어느 플레이리스트에 / 'pl' 이 플레이리스트에 어떤 곡을 ──
+  var sheet = { mode: null, ref: null }
+  function openSheet(mode, ref) {
+    sheet.mode = mode; sheet.ref = ref
+    $('sheet').hidden = false
+    renderSheet()
+    if (mode === 'new') setTimeout(function () { var i = $('shInput'); if (i) i.focus() }, 60)
+  }
+  function closeSheet() { $('sheet').hidden = true; sheet.mode = null; render() }
+  function shRow(text, sub, on, fn) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'shrow' + (on ? ' on' : '')
+    b.innerHTML = '<span class="shtx"><span class="shn"></span><span class="shs"></span></span><span class="ck">' + (on ? ic('check') : '') + '</span>'
+    b.querySelector('.shn').textContent = text; b.querySelector('.shs').textContent = sub || ''
+    b.onclick = fn
+    return b
+  }
+  function shNew(btnText, onCreate) {
+    var wrap = document.createElement('div'); wrap.className = 'shnew'
+    var inp = document.createElement('input'); inp.type = 'text'; inp.id = 'shInput'; inp.maxLength = 40; inp.placeholder = '새 플레이리스트 이름'
+    inp.setAttribute('enterkeyhint', 'done'); inp.setAttribute('autocomplete', 'off')
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'shbtn'; b.textContent = btnText
+    function go() { var np = plCreate(inp.value); if (!np) { inp.focus(); return } onCreate(np) }
+    b.onclick = go
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); go() } })
+    wrap.appendChild(inp); wrap.appendChild(b)
+    return wrap
+  }
+  function renderSheet() {
+    var body = $('shBody'), foot = $('shFoot'), st = body.scrollTop, m = sheet.mode
+    body.innerHTML = ''; foot.innerHTML = ''
+    if (m === 'new') {
+      $('shTitle').textContent = '새 플레이리스트'; $('shSub').textContent = ''
+      body.innerHTML = '<div class="shmsg">이름을 정하면 바로 곡을 담을 수 있어요.</div>'
+      foot.appendChild(shNew('만들기', function (np) { setActive(np.id); openSheet('pl', np.id) }))
+    } else if (m === 'tr') {
+      var k = sheet.ref, tt = null
+      tracks.forEach(function (t) { if (tkey(t) === k) tt = t })
+      $('shTitle').textContent = '플레이리스트에 담기'; $('shSub').textContent = tt ? label(tt) : ''
+      if (!playlists.length) body.innerHTML = '<div class="shmsg">아직 플레이리스트가 없어요.<br>아래에서 새로 만들어 담아보세요.</div>'
+      playlists.forEach(function (pl) {
+        body.appendChild(shRow(pl.name, idxOf(pl.id).length + '곡', plHas(pl, k), function () { plToggle(pl, k); renderSheet(); render() }))
+      })
+      foot.appendChild(shNew('만들고 담기', function (np) { plToggle(np, k); renderSheet(); render() }))
+    } else if (m === 'pl') {
+      var p = plById(sheet.ref)
+      if (!p) { closeSheet(); return }
+      $('shTitle').textContent = '곡 담기'; $('shSub').textContent = p.name
+      if (!tracks.length) body.innerHTML = '<div class="shmsg">아직 곡이 없어요.<br>먼저 곡을 추가해 주세요.</div>'
+      tracks.forEach(function (t) {
+        var kk = tkey(t)
+        body.appendChild(shRow(label(t), t.size ? mb(t.size) : '', plHas(p, kk), function () { plToggle(p, kk); renderSheet(); render() }))
+      })
+      var c = document.createElement('span'); c.className = 'shcount'; c.textContent = idxOf(p.id).length + '곡 담김'
+      var d = document.createElement('button'); d.type = 'button'; d.className = 'shbtn'; d.textContent = '완료'; d.onclick = closeSheet
+      foot.appendChild(c); foot.appendChild(d)
+    }
+    body.scrollTop = st
+  }
+  $('plPlay').innerHTML = ic('play') + '<span>재생</span>'
+  $('plAdd').innerHTML = ic('listplus') + '<span>곡 추가</span>'
+  $('plRen').innerHTML = ic('edit'); $('plDel').innerHTML = ic('trash'); $('shClose').innerHTML = ic('close')
+  $('plPlay').onclick = function () {
+    var r = viewRows(); if (!r.length) return
+    playPl = activePl; resetBag(); hist = []; skipN = 0
+    play(shuffle ? r[Math.floor(Math.random() * r.length)] : r[0])
+  }
+  $('plAdd').onclick = function () { if (activePl) openSheet('pl', activePl) }
+  $('plRen').onclick = function () {
+    var p = activePl && plById(activePl); if (!p) return
+    var v = prompt('플레이리스트 이름', p.name)
+    if (v === null) return
+    v = v.trim(); if (!v) return
+    p.name = v.slice(0, 40); savePl(); render()
+  }
+  $('plDel').onclick = function () {
+    var p = activePl && plById(activePl); if (!p) return
+    if (!confirm('"' + p.name + '" 플레이리스트를 삭제할까요?\n(곡은 그대로 남아요)')) return
+    playlists = playlists.filter(function (x) { return x !== p }); savePl()
+    if (playPl === p.id) { playPl = null; resetBag() }
+    setActive(null); updateNow()
+  }
+  $('shClose').onclick = closeSheet
+  $('sheet').addEventListener('click', function (e) { if (e.target === this) closeSheet() })
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('sheet').hidden) closeSheet() })
+
   // ── 끝이 잘린 파일 표시: 곡이 파일 안에 적힌 길이보다 1초 이상 일찍 끝나면 빨간 느낌표로 알려준다 ──
   var TRUNC_KEY = 'okay-music-trunc'
   var trunc = {}
@@ -333,27 +585,35 @@
   function render() {
     syncCur()
     if (dragging) return
+    renderPls()
     var ul = $('list')
     ul.innerHTML = ''
+    var rows = viewRows(), inPl = !!(activePl && plById(activePl))
     if (!tracks.length) {
       ul.innerHTML = '<div class="empty">아직 곡이 없어요.<br>위의 <b>곡 추가</b>로 파일 앱에 있는 mp3를 골라주세요.<br>한 번 추가하면 와이파이 없이도 재생돼요.</div>'
+    } else if (!rows.length) {
+      ul.innerHTML = '<div class="empty">아직 담긴 곡이 없어요.<br><b>곡 추가</b>를 눌러 이 플레이리스트를 채워보세요.</div>'
     }
-    tracks.forEach(function (t, i) {
+    rows.forEach(function (i, n) {
+      var t = tracks[i]
       var li = document.createElement('li')
       if (i === cur) li.className = 'cur'
       var tr = trunc[tkey(t)]
-      li.innerHTML = '<button class="grip" title="꾹 눌러서 순서 바꾸기" aria-label="순서 바꾸기">' + ic('grip') + '</button><span class="idx">' + (i === cur && !audio.paused ? ic('eq') : (i + 1)) + '</span>' +
+      li.innerHTML = '<button class="grip" title="꾹 눌러서 순서 바꾸기" aria-label="순서 바꾸기">' + ic('grip') + '</button><span class="idx">' + (i === cur && !audio.paused ? ic('eq') : (n + 1)) + '</span>' +
         (tr ? '<span class="trunc" title="끝이 약 ' + tr + '초 잘린 파일이에요">!</span>' : '') +
-        '<span class="name"></span><span class="size">' + (t.size ? mb(t.size) : '') + (t.remote ? ' · 클라우드' : '') + (badUp[t.id] ? ' · ⚠ 업로드 실패' : '') + (tr ? ' · <span class="truncTxt">끝 ' + tr + '초 잘림</span>' : '') + '</span>' +
+        '<span class="meta"><span class="name"></span><span class="size">' + (t.size ? mb(t.size) : '') + (t.remote ? ' · 클라우드' : '') + (badUp[t.id] ? ' · ⚠ 업로드 실패' : '') + (tr ? ' · <span class="truncTxt">끝 ' + tr + '초 잘림</span>' : '') + '</span></span>' +
         '<button class="del dl" title="다운로드" aria-label="다운로드">' + ic('download') + '</button>' +
         '<button class="del ren" title="이름 수정" aria-label="이름 수정">' + ic('edit') + '</button>' +
-        '<button class="del rm" title="삭제" aria-label="삭제">' + ic('close') + '</button>'
+        '<button class="del pl" title="플레이리스트에 담기" aria-label="플레이리스트에 담기">' + ic('listplus') + '</button>' +
+        '<button class="del rm" title="' + (inPl ? '플레이리스트에서 빼기' : '삭제') + '" aria-label="' + (inPl ? '플레이리스트에서 빼기' : '삭제') + '">' + ic('close') + '</button>'
       li.querySelector('.name').textContent = label(t)
       if (badUp[t.id]) li.title = badUp[t.id]
-      li.querySelector('.name').onclick = function () { skipN = 0; play(i) }
+      li.querySelector('.meta').onclick = function () { playFromList(i, inPl) }
       li.querySelector('.ren').onclick = function () { renameTrack(i) }
       li.querySelector('.dl').onclick = function () { downloadTrack(i) }
-      li.querySelector('.rm').onclick = function () { removeTrack(i) }
+      li.querySelector('.pl').onclick = function () { openSheet('tr', tkey(t)) }
+      li.querySelector('.rm').onclick = function () { if (inPl) { plToggle(plById(activePl), tkey(t)); render() } else removeTrack(i) }
+      bindDrag(li.querySelector('.grip'), li, n)
       bindDrag(li.querySelector('.grip'), li, i)
       ul.appendChild(li)
     })
@@ -404,7 +664,7 @@
       clearInterval(scroller); on = false; dragging = false
       try { grip.releasePointerCapture(pid) } catch (e) {}
       lis.forEach(function (x) { x.style.transform = ''; x.classList.remove('drag', 'shift') })
-      if (!cancel) moveTrack(i, target)
+      if (!cancel) moveRow(i, target)
       render()
     }
     grip.addEventListener('pointerdown', function (e) {
@@ -425,8 +685,8 @@
       if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
       e.preventDefault()
       var j = i + (e.key === 'ArrowUp' ? -1 : 1)
-      if (j < 0 || j >= tracks.length) return
-      moveTrack(i, j); render()
+      if (j < 0 || j >= viewRows().length) return
+      moveRow(i, j); render()
       var g = $('list').children[j] && $('list').children[j].querySelector('.grip'); if (g) g.focus()
     })
   }
@@ -450,7 +710,8 @@
     syncCur()
     var t = tracks[cur]
     $('nowTitle').textContent = t ? label(t) : '재생 중인 곡 없음'
-    $('nowSub').textContent = t ? ((cur + 1) + ' / ' + tracks.length) : ''
+    var sc = scope(), sp = sc.indexOf(cur), spl = playPl && plById(playPl)
+    $('nowSub').textContent = t ? ((spl && sp > -1 ? spl.name + ' · ' : '') + (sp > -1 ? (sp + 1) + ' / ' + sc.length : (cur + 1) + ' / ' + tracks.length)) : ''
     $('btnPlay').innerHTML = ic(audio.paused ? 'play' : 'pause')
     $('miniPlay').innerHTML = ic(audio.paused ? 'play' : 'pause')
     $('miniTitle').textContent = t ? label(t) : '재생 중인 곡 없음'
@@ -486,25 +747,25 @@
   }
   function nextIndex(auto) {
     syncCur()
-    if (!tracks.length) return -1
-    if (shuffle && tracks.length > 1) {
+    var sc = scope()
+    if (!sc.length) return -1
+    if (shuffle && sc.length > 1) {
       if (repeat === 'all') {
-        // 전체 반복 + 셔플: 아직 안 들은 곡 중에서만 뽑고, 모두 들으면 새로 섞어서 다음 바퀴 시작
-        var left = []
-        tracks.forEach(function (t, k) { if (!played[t.id] && k !== cur) left.push(k) })
-        if (!left.length) { resetBag(); tracks.forEach(function (t, k) { if (k !== cur) left.push(k) }) }
+        // 전체 반복 + 셔플: 아직 안 들은 곡 중에서만 뽑고, 모두 들으면 새로 섞어서 다음 바퀴 시작 (플레이리스트 재생 중이면 그 안에서만)
+        var left = sc.filter(function (k) { return !played[tracks[k].id] && k !== cur })
+        if (!left.length) { resetBag(); left = sc.filter(function (k) { return k !== cur }) }
         return left[Math.floor(Math.random() * left.length)]
       }
       // 반복 끔 + 셔플: 그냥 무작위 (같은 곡이 다시 나올 수 있음, 바로 직전 곡만 제외)
-      var n; do { n = Math.floor(Math.random() * tracks.length) } while (n === cur)
+      var n; do { n = sc[Math.floor(Math.random() * sc.length)] } while (n === cur)
       return n
     }
-    var n2 = cur + 1
-    if (n2 >= tracks.length) {
-      if (repeat === 'all' || !auto) return 0
+    var n2 = sc.indexOf(cur) + 1
+    if (n2 >= sc.length) {
+      if (repeat === 'all' || !auto) return sc[0]
       return -1  // 반복 끔 + 마지막 곡 끝 → 정지
     }
-    return n2
+    return sc[n2]
   }
   function next(auto) {
     var n = nextIndex(auto)
@@ -522,7 +783,8 @@
         if (pi !== -1 && pi !== cur) { play(pi, true); return }
       }
     }
-    play(cur <= 0 ? tracks.length - 1 : cur - 1, true)
+    var sc = scope(), pos = sc.indexOf(cur)
+    play(sc[pos <= 0 ? sc.length - 1 : pos - 1], true)
   }
   // 재생 재개: 이어폰·잠금화면 버튼으로 오래 멈췄다 다시 누르면 iOS가 오디오 연결을 끊어 놓아서 audio.play()가 조용히 실패할 때가 있다.
   // 실패하면 같은 곡을 다시 불러와 멈춘 위치부터 한 번 더 시도한다. (사용자가 바로 다시 멈춘 경우(AbortError)는 재시도하지 않는다)
@@ -561,7 +823,7 @@
     if (audio.readyState >= 1) go()
   }
   function toggle() {
-    if (cur === -1) { if (tracks.length) play(0); return }
+    if (cur === -1) { var f0 = scope(); if (f0.length) play(f0[0]); return }
     if (audio.paused) resume(); else audio.pause()
   }
 
@@ -739,7 +1001,7 @@
   if ('mediaSession' in navigator) {
     var ms = navigator.mediaSession
     try {
-      ms.setActionHandler('play', function () { if (cur === -1) { if (tracks.length) play(0) } else hardResume() })
+      ms.setActionHandler('play', function () { if (cur === -1) { var f1 = scope(); if (f1.length) play(f1[0]) } else hardResume() })
       ms.setActionHandler('pause', function () { audio.pause() })
       ms.setActionHandler('previoustrack', prev)
       ms.setActionHandler('nexttrack', function () { next(false) })
@@ -753,13 +1015,15 @@
     if (!files.length) return
     files.sort(function (a, b) { return a.name.localeCompare(b.name, 'ko', { numeric: true }) })
     $('stat').textContent = '저장 중…'
-    var chain = Promise.resolve()
+    var chain = Promise.resolve(), addedIds = []
     files.forEach(function (f) {
       chain = chain.then(function () {
-        return tx('readwrite', function (s) { return s.add({ name: f.name, size: f.size, blob: f }) })
+        return tx('readwrite', function (s) { return s.add({ name: f.name, size: f.size, blob: f }) }).then(function (id) { addedIds.push(id) })
       })
     })
     chain.then(loadAll).then(function () {
+      var ap = activePl && plById(activePl)
+      if (ap) { addedIds.forEach(function (id) { var k = 'l:' + id; if (!plHas(ap, k)) ap.keys.push(k) }); savePl() }
       render(); updateNow()
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist()
       runSync()
@@ -784,7 +1048,7 @@
   function removeTrack(i) {
     var t = tracks[i]
     if (!t || !confirm('"' + label(t) + '" 삭제할까요?')) return
-    delete trunc[tkey(t)]; saveTrunc()
+    delete trunc[tkey(t)]; saveTrunc(); plPurge(tkey(t))
     var rid = t.remote ? t.rid : remoteMap[t.id]
     if (t.remote) { ghost = ghost.filter(function (g) { return g.rid !== t.rid }); saveGhost() }
     if (rid) { pending.push(rid); savePending(); delete remoteMap[t.id]; saveMap() }
@@ -907,6 +1171,7 @@
     var ids = Object.keys(remoteMap).map(Number)
     remoteMap = {}; saveMap(); ghost = []; saveGhost(); pending = []; savePending(); setDirty(false)
     order = []; try { localStorage.removeItem(ORDER_KEY); localStorage.removeItem(ODIRTY_KEY) } catch (e) {}
+    playlists = []; activePl = null; playPl = null; try { localStorage.removeItem(PL_KEY); localStorage.removeItem(PLDIRTY_KEY); localStorage.removeItem(PLACT_KEY) } catch (e) {}
     return ids.reduce(function (p, id) { return p.then(function () { delete titles[id]; return tx('readwrite', function (s) { return s.delete(id) }) }) }, Promise.resolve())
       .then(function () { saveTitles(); return loadAll() })
   }
@@ -934,6 +1199,13 @@
       .then(function (r) { if (r && !r.error) { try { localStorage.removeItem(ODIRTY_KEY) } catch (e) {} } }).catch(function () {})
   }
 
+  function pushPlaylists() {
+    if (!sb || !uid || !navigator.onLine) return Promise.resolve()
+    var arr = playlists.map(function (p) { return { id: p.id, name: p.name, keys: p.keys.filter(function (k) { return k.indexOf('l:') !== 0 }) } })
+    return putJson(uid + '/music/playlists.json', arr)
+      .then(function (r) { if (r && !r.error) lsSet(PLDIRTY_KEY, false) }).catch(function () {})
+  }
+
   async function runSync() {
     if (syncing || !sb || !uid || !navigator.onLine) return
     syncing = true
@@ -949,7 +1221,7 @@
       var lr = await bk.list(prefix, { limit: 1000 })
       if (lr.error) throw lr.error
       var remote = {}
-      ;(lr.data || []).forEach(function (o) { if (o.name !== 'titles.json' && o.name !== 'order.json' && pending.indexOf(o.name) === -1) remote[o.name] = o })
+      ;(lr.data || []).forEach(function (o) { if (o.name !== 'titles.json' && o.name !== 'order.json' && o.name !== 'playlists.json' && pending.indexOf(o.name) === -1) remote[o.name] = o })
 
       // 곡 이름(수정한 제목)은 목록을 그리기 전에 먼저 받아서 적용한다 (안 그러면 원래 파일명이 잠깐 보였다가 바뀐다)
       async function fetchTitles() {
@@ -976,7 +1248,7 @@
       for (var a = 0; a < toRemove.length; a++) {
         var t0 = toRemove[a]
         await tx('readwrite', function (s) { return s.delete(t0.id) })
-        delete remoteMap[t0.id]; delete titles[t0.id]; gone++
+        plPurge(remoteMap[t0.id]); delete remoteMap[t0.id]; delete titles[t0.id]; gone++
       }
       if (toRemove.length) { saveMap(); saveTitles(); await loadAll(); fixCur(idBefore); render(); updateNow() }
 
@@ -1008,6 +1280,7 @@
         var ur = await bk.upload(prefix + '/' + rid, buf, { contentType: MIME[ext] || 'audio/mpeg', upsert: false })
         if (ur.error) { failed++; lastErr = /no content/i.test(ur.error.message || '') ? '곡 데이터가 비어 있어요' : ur.error.message; failNames.push(label(t)); badUp[t.id] = lastErr; continue }
         remoteMap[t.id] = rid; saveMap(); have[rid] = true; up++
+        plReplaceKey('l:' + t.id, rid)
         var oi = order.indexOf('l:' + t.id); if (oi > -1) { order[oi] = rid; try { localStorage.setItem(ORDER_KEY, JSON.stringify(order)) } catch (e) {} }
       }
 
@@ -1027,6 +1300,23 @@
         order = ro.filter(function (k) { return typeof k === 'string' })
         try { localStorage.setItem(ORDER_KEY, JSON.stringify(order)) } catch (e) {}
         await loadAll()
+      }
+
+      // 플레이리스트 맞추기 (이 기기에서 바꾼 게 아직 안 올라갔으면 올리고, 아니면 서버 것을 따른다)
+      var rpl = null
+      try {
+        var plr = await bk.download(prefix + '/playlists.json')
+        if (!plr.error && plr.data) rpl = JSON.parse(await plr.data.text())
+      } catch (e) { rpl = null }
+      if (lsGet(PLDIRTY_KEY, false)) { await pushPlaylists() }
+      else if (Array.isArray(rpl)) {
+        var keepL = {}
+        playlists.forEach(function (p) { keepL[p.id] = p.keys.filter(function (k) { return k.indexOf('l:') === 0 }) })
+        playlists = rpl.filter(function (p) { return p && typeof p.id === 'string' && typeof p.name === 'string' && Array.isArray(p.keys) })
+          .map(function (p) { return { id: p.id, name: p.name, keys: p.keys.filter(function (k) { return typeof k === 'string' }).concat(keepL[p.id] || []) } })
+        if (activePl && !plById(activePl)) { activePl = null; lsSet(PLACT_KEY, null) }
+        if (playPl && !plById(playPl)) playPl = null
+        lsSet(PL_KEY, playlists)
       }
 
       fixCur(idBefore)
