@@ -389,6 +389,7 @@
     return p
   }
   function plToggle(p, k) { var i = p.keys.indexOf(k); if (i === -1) p.keys.push(k); else p.keys.splice(i, 1); savePl() }
+  function askOut(p, t) { return confirm('"' + label(t) + '" 을(를) "' + p.name + '"에서 뺄까요?\n(곡은 지워지지 않아요)') }
   function plPurge(k) {   // 곡이 지워지면 모든 플레이리스트에서도 뺀다
     if (!k) return
     var ch = false
@@ -452,7 +453,7 @@
     if (p) { $('plName').textContent = p.name; $('plCount').textContent = idxOf(p.id).length + '곡' }
   }
 
-  // ── 담기 시트: 'new' 새로 만들기 / 'tr' 이 곡을 어느 플레이리스트에 / 'pl' 이 플레이리스트에 어떤 곡을 ──
+  // ── 담기 시트: 'new' 새로 만들기 / 'pl' 이 플레이리스트에 어떤 곡을 ──
   var sheet = { mode: null, ref: null }
   function openSheet(mode, ref) {
     sheet.mode = mode; sheet.ref = ref
@@ -486,15 +487,6 @@
       $('shTitle').textContent = '새 플레이리스트'; $('shSub').textContent = ''
       body.innerHTML = '<div class="shmsg">이름을 정하면 바로 곡을 담을 수 있어요.</div>'
       foot.appendChild(shNew('만들기', function (np) { setActive(np.id); openSheet('pl', np.id) }))
-    } else if (m === 'tr') {
-      var k = sheet.ref, tt = null
-      tracks.forEach(function (t) { if (tkey(t) === k) tt = t })
-      $('shTitle').textContent = '플레이리스트에 담기'; $('shSub').textContent = tt ? label(tt) : ''
-      if (!playlists.length) body.innerHTML = '<div class="shmsg">아직 플레이리스트가 없어요.<br>아래에서 새로 만들어 담아보세요.</div>'
-      playlists.forEach(function (pl) {
-        body.appendChild(shRow(pl.name, idxOf(pl.id).length + '곡', plHas(pl, k), function () { plToggle(pl, k); renderSheet(); render() }))
-      })
-      foot.appendChild(shNew('만들고 담기', function (np) { plToggle(np, k); renderSheet(); render() }))
     } else if (m === 'pl') {
       var p = plById(sheet.ref)
       if (!p) { closeSheet(); return }
@@ -502,7 +494,7 @@
       if (!tracks.length) body.innerHTML = '<div class="shmsg">아직 곡이 없어요.<br>먼저 곡을 추가해 주세요.</div>'
       tracks.forEach(function (t) {
         var kk = tkey(t)
-        body.appendChild(shRow(label(t), t.size ? mb(t.size) : '', plHas(p, kk), function () { plToggle(p, kk); renderSheet(); render() }))
+        body.appendChild(shRow(label(t), t.size ? mb(t.size) : '', plHas(p, kk), function () { if (plHas(p, kk) && !askOut(p, t)) return; plToggle(p, kk); renderSheet(); render() }))
       })
       var c = document.createElement('span'); c.className = 'shcount'; c.textContent = idxOf(p.id).length + '곡 담김'
       var d = document.createElement('button'); d.type = 'button'; d.className = 'shbtn'; d.textContent = '완료'; d.onclick = closeSheet
@@ -604,15 +596,13 @@
         '<span class="meta"><span class="name"></span><span class="size">' + (t.size ? mb(t.size) : '') + (t.remote ? ' · 클라우드' : '') + (badUp[t.id] ? ' · ⚠ 업로드 실패' : '') + (tr ? ' · <span class="truncTxt">끝 ' + tr + '초 잘림</span>' : '') + '</span></span>' +
         '<button class="del dl" title="다운로드" aria-label="다운로드">' + ic('download') + '</button>' +
         '<button class="del ren" title="이름 수정" aria-label="이름 수정">' + ic('edit') + '</button>' +
-        '<button class="del pl" title="플레이리스트에 담기" aria-label="플레이리스트에 담기">' + ic('listplus') + '</button>' +
         '<button class="del rm" title="' + (inPl ? '플레이리스트에서 빼기' : '삭제') + '" aria-label="' + (inPl ? '플레이리스트에서 빼기' : '삭제') + '">' + ic('close') + '</button>'
       li.querySelector('.name').textContent = label(t)
       if (badUp[t.id]) li.title = badUp[t.id]
       li.querySelector('.meta').onclick = function () { playFromList(i, inPl) }
       li.querySelector('.ren').onclick = function () { renameTrack(i) }
       li.querySelector('.dl').onclick = function () { downloadTrack(i) }
-      li.querySelector('.pl').onclick = function () { openSheet('tr', tkey(t)) }
-      li.querySelector('.rm').onclick = function () { if (inPl) { plToggle(plById(activePl), tkey(t)); render() } else removeTrack(i) }
+      li.querySelector('.rm').onclick = function () { if (inPl) { var pl = plById(activePl); if (askOut(pl, t)) { plToggle(pl, tkey(t)); render() } } else removeTrack(i) }
       bindDrag(li.querySelector('.grip'), li, n)
       ul.appendChild(li)
     })
