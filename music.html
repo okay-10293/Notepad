@@ -1050,9 +1050,12 @@
   // ── 다른 오케이 스튜디오 화면으로 이동해도 노래가 끊기지 않게 ──
   // 페이지를 떠나면 소리가 멈추므로, 이 화면은 그대로 둔 채 이동할 화면을 그 위에 프레임으로 열고 아래에 작은 노래바를 띄운다.
   var host = $('host'), frame = $('hostFrame'), hostOpen = false, hostFromBase = false, hostWatch = 0, hostLoaded = false
+  // 주소창 주소가 프레임에 여는 주소와 똑같으면(홈 '/') 사파리가 "자기 자신을 다시 여는 재귀 로딩"으로 보고 프레임을 아예 안 불러 빈 화면이 된다.
+  // 그래서 홈은 '?from=music'을 붙여 다른 주소로 만든다.
+  function addrFor(u) { return /^\/(\?|#|$)/.test(u) && u.indexOf('from=music') < 0 ? '/?from=music' + (u.indexOf('#') >= 0 ? u.slice(u.indexOf('#')) : '') : u }
   function openHost(url) {
     // 주소창도 이동한 화면의 주소로 바꿔 둔다 (새로고침하면 그 화면이 다시 열리도록)
-    if (!hostOpen) { hostFromBase = !!(history.state && history.state.okayBase); try { history.pushState({ okayHost: 1 }, '', url) } catch (e) { try { history.pushState({ okayHost: 1 }, '') } catch (e2) {} } }
+    if (!hostOpen) { hostFromBase = !!(history.state && history.state.okayBase); try { history.pushState({ okayHost: 1 }, '', addrFor(url)) } catch (e) { try { history.pushState({ okayHost: 1 }, '') } catch (e2) {} } }
     hostOpen = true
     host.hidden = false
     document.documentElement.style.overflow = 'hidden'
@@ -1078,7 +1081,7 @@
     if (frame.src !== 'about:blank' && frame.getAttribute('src') !== 'about:blank') hostLoaded = true
     try {
       var l = frame.contentWindow.location
-      if (l.origin === location.origin && l.pathname !== '/blank') history.replaceState({ okayHost: 1 }, '', l.pathname + l.search + l.hash)
+      if (l.origin === location.origin && l.pathname !== '/blank') history.replaceState({ okayHost: 1 }, '', addrFor(l.pathname + l.search + l.hash))
     } catch (e) {}
   })
   window.OkayMusicHost = { close: function () { setTimeout(closeHost, 0) } }
