@@ -872,11 +872,13 @@
     })
   }
   function curId() { return tracks[cur] ? tracks[cur].id : null }
+  // 목록을 다시 불러온 뒤 '지금 재생 중인 곡'의 번호를 맞춘다.
+  // 예전에는 다시 불러오기 시작할 때 저장해 둔 id로 되돌렸는데, 그 사이(다운로드·동기화 중)에 사용자가 다음 곡으로 넘기면
+  // 소리는 새 곡인데 제목은 옛 곡으로 되돌아가는 문제가 있었다. 이제는 항상 '가장 최근에 재생을 시작한 곡'을 기준으로 찾는다.
   function fixCur(id) {
-    var idx = -1
-    tracks.forEach(function (t, i) { if (t.id === id) idx = i })
-    if (idx === -1 && cur !== -1) { audio.pause(); audio.removeAttribute('src'); idx = -1 }
-    cur = idx; markCur()
+    var had = cur !== -1
+    syncCur()
+    if (had && cur === -1) { audio.pause(); audio.removeAttribute('src') }   // 재생 중이던 곡이 사라졌다
   }
 
   function initSync() {
