@@ -369,7 +369,53 @@
     }
   }
 
+  // ── 마지막으로 보던 위치: PDF마다 "몇 번째 페이지의 어느 지점"인지 이 기기에 기억한다(화면 폭이 달라져도 맞게). ──
+  const PDF_POS_KEY = 'okay-pdf-pos'
+  let pdfPosReady = false, pdfPosTimer = null, pdfOpenSeq = 0
+  function readPdfPositions() { try { return JSON.parse(localStorage.getItem(PDF_POS_KEY) || '{}') } catch (e) { return {} } }
+  function savePdfPosition() {
+    clearTimeout(pdfPosTimer); pdfPosTimer = null
+    const box = document.getElementById('pdfPages')
+    if (!pdfPosReady || !pdfCurrentPath || !box.clientHeight) return
+    const top = box.getBoundingClientRect().top
+    const wraps = box.querySelectorAll('.pdf-page-wrap')
+    for (let i = 0; i < wraps.length; i++) {
+      const r = wraps[i].getBoundingClientRect()
+      if (r.bottom <= top) continue
+      try {
+        const all = readPdfPositions()
+        all[pdfCurrentPath] = { p: i, r: (top - r.top) / r.height, at: Date.now() }
+        // 오래된 기록은 버려서 100개까지만 남긴다
+        Object.keys(all).sort((a, b) => all[b].at - all[a].at).slice(100).forEach(k => delete all[k])
+        localStorage.setItem(PDF_POS_KEY, JSON.stringify(all))
+      } catch (e) {}
+      return
+    }
+  }
+  // 목표 페이지까지 그려지면 그 위치로 옮긴다. 옮겼으면(또는 옮길 필요가 없으면) true.
+  function restorePdfPosition(pos, isLast) {
+    const box = document.getElementById('pdfPages')
+    const wraps = box.querySelectorAll('.pdf-page-wrap')
+    // 불러오는 동안 사용자가 직접 스크롤했으면 그대로 둔다
+    if (!pos || box.scrollTop > 0) return true
+    if (wraps.length < pos.p + 2 && !isLast) return false
+    const w = wraps[Math.min(pos.p, wraps.length - 1)]
+    if (w) {
+      const r = w.getBoundingClientRect()
+      box.scrollTop += r.top - box.getBoundingClientRect().top + pos.r * r.height
+    }
+    return true
+  }
+  document.getElementById('pdfPages').addEventListener('scroll', () => {
+    if (!pdfPosTimer) pdfPosTimer = setTimeout(savePdfPosition, 250)
+  }, { passive: true })
+  window.addEventListener('pagehide', savePdfPosition)
+  document.addEventListener('visibilitychange', () => { if (document.hidden) savePdfPosition() })
+
   async function openPdfAnnotate(url, name, path) {
+    savePdfPosition()
+    pdfPosReady = false
+    const seq = ++pdfOpenSeq
     pdfHasUnsaved = false
     pdfCurrentPath = path || null
     if (pdfAutoSaveTimer) { clearTimeout(pdfAutoSaveTimer); pdfAutoSaveTimer = null }
@@ -399,6 +445,7 @@
       const dpr = Math.min(window.devicePixelRatio || 1, 3)
       // 필기 캔버스는 화면 크기(CSS px)의 2배 해상도로 만든다 — 1배면 확대/고해상도 화면에서 모자이크처럼 보인다
       const INK_SCALE = 2
+      const lastPos = pdfCurrentPath ? readPdfPositions()[pdfCurrentPath] : null
       for (let i = 1; i <= pdf.numPages; i++) {
         const page = await pdf.getPage(i)
         const baseViewport = page.getViewport({ scale: 1 })
@@ -446,6 +493,7 @@
         if (savedInk && savedInk[i - 1]) {
           await drawSavedInkOnto(drawCtx, savedInk[i - 1], drawCanvas.width, drawCanvas.height)
         }
+        if (seq === pdfOpenSeq && !pdfPosReady) pdfPosReady = restorePdfPosition(lastPos, i === pdf.numPages)
       }
     } catch (e) {
       console.error(e)
@@ -632,6 +680,8 @@
   // 이제 필기가 자동으로 저장되므로, 닫을 때 "저장할까요?"라고 물어볼 필요가 없다.
   // 대신 디바운스 대기 중이던 최근 필기가 있으면 닫기 전에 마저 저장부터 마친다.
   async function closePdfAnnotate() {
+    savePdfPosition()
+    pdfPosReady = false; pdfOpenSeq++
     await flushPdfAutoSave()
     document.getElementById('pdfAnnotateOverlay').style.display = 'none'
     pdfPagesData = []; pdfHasUnsaved = false; pdfCurrentPath = null
