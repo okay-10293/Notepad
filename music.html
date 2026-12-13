@@ -815,22 +815,26 @@
   }
   // 이어폰·잠금화면에서 다시 재생할 때: 멈춰 있는 동안 iOS가 오디오 출력을 끊어 두면, play()는 성공했다고 하는데 (잠금화면 시간은 가는데) 소리가 안 나는 상태가 된다.
   // 앱을 다시 열어야 소리가 났던 이유. 그래서 이 경로에서는 오디오를 같은 곡·같은 위치로 새로 불러와서 출력 연결을 다시 잡은 뒤 재생한다.
+  // 화면이 꺼진 상태에서는 '불러온 뒤에 play()'가 막히거나 아예 실행되지 않을 수 있어서, 버튼 신호를 받은 그 자리에서 바로 play()를 건다.
+  // 위치는 곡 정보가 들어오는 대로 맞춘다.
   function hardResume() {
     if (!audio.src) { resume(); return }
-    var at = audio.currentTime
-    setPlaybackState('playing')
+    var at = audio.currentTime, src = audio.src
     try { audio.pause() } catch (e) {}
     audio.load()
-    var done = false
-    function go() {
-      if (done) return; done = true
-      audio.removeEventListener('loadedmetadata', go)
+    function seek() {
+      audio.removeEventListener('loadedmetadata', seek)
+      if (audio.src !== src) return   // 그 사이 다른 곡으로 바꿨으면 건드리지 않는다
       try { if (at > 0) audio.currentTime = at } catch (e2) {}
-      ctxResume()
-      var q = audio.play(); if (q && q.catch) q.catch(function () { setPlaybackState('paused'); updateNow() })
     }
-    audio.addEventListener('loadedmetadata', go)
-    if (audio.readyState >= 1) go()
+    audio.addEventListener('loadedmetadata', seek)
+    setPlaybackState('playing')
+    ctxResume()
+    var q = audio.play()
+    if (q && q.catch) q.catch(function (e) {
+      if (e && e.name === 'AbortError') return
+      setPlaybackState('paused'); updateNow()
+    })
   }
   function toggle() {
     if (cur === -1) { var f0 = scope(); if (f0.length) play(f0[0]); return }
