@@ -104,6 +104,17 @@
     .card:has(> .vol) #nowTitle { padding-right: 140px; }
     .seek-tip { position: absolute; bottom: 100%; left: 0; transform: translateX(-50%); margin-bottom: 6px; padding: 5px 10px; border-radius: 10px; background: var(--ink, #111); color: var(--bg, #fff); font-size: 0.9rem; font-weight: 600; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .1s; }
     .seek-tip.on { opacity: 1; }
+    /* ── 타이머 ── */
+    .tmr { margin-top: 0.6rem; border-top: 1px solid var(--border); padding-top: 0.6rem; font-size: 0.8rem; color: var(--ink-2); }
+    .tmr summary { cursor: pointer; padding: 0.3rem 0; }
+    .tmr-in { display: flex; align-items: center; gap: 0.4rem; margin-top: 0.5rem; flex-wrap: wrap; }
+    .tmr-in input { width: 3.6rem; height: 36px; font: inherit; font-size: 16px; text-align: center; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--ink); }
+    .tmr-in .pbtn { min-width: 6rem; }
+    .tmr-row { display: flex; align-items: center; justify-content: space-between; margin-top: 0.4rem; font-variant-numeric: tabular-nums; color: var(--ink); }
+    .tmr-row[hidden] { display: none; }
+    .tmr-row button { padding: 0.35rem 0.7rem; font-size: 0.75rem; }
+    .tmr-msg { margin-top: 0.4rem; line-height: 1.5; }
+    .tmr-msg:empty { display: none; }
     /* ── 플레이리스트 ── */
     .pls { display: flex; gap: 0.4rem; overflow-x: auto; margin: -0.1rem -0.1rem 0; padding: 0.1rem; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
     .pls::-webkit-scrollbar { display: none; }
@@ -194,6 +205,18 @@
       <button class="cbtn" id="btnNext" title="다음" aria-label="다음"></button>
       <button class="cbtn" id="btnRepeat" title="반복" aria-label="반복"></button>
     </div>
+    <details class="tmr">
+      <summary>⏰ 타이머</summary>
+      <div class="tmr-in">
+        <input type="number" id="tmrH" min="0" max="99" inputmode="numeric" placeholder="0" aria-label="시간" />시간
+        <input type="number" id="tmrM" min="0" max="999" inputmode="numeric" placeholder="30" value="30" aria-label="분" />분 뒤
+        <button type="button" class="pbtn" id="tmrPlay">틀기</button>
+        <button type="button" class="pbtn" id="tmrStop">끄기</button>
+      </div>
+      <div class="tmr-msg" id="tmrMsg"></div>
+    </details>
+    <div class="tmr-row" id="tmrRow-play" hidden><span></span><button type="button">취소</button></div>
+    <div class="tmr-row" id="tmrRow-stop" hidden><span></span><button type="button">취소</button></div>
   </div>
 
   <div class="card">
@@ -1021,6 +1044,63 @@
       ms.setActionHandler('nexttrack', function () { next(false) })
     } catch (e) {}
   }
+
+  // ── 타이머: N시간 N분 뒤에 틀기 / 끄기 (각각 하나씩) ──
+  // 남은 시간이 아니라 끝나는 시각을 저장한다: 브라우저가 백그라운드 타이머를 늦춰도 시간이 밀리지 않는다.
+  var tmrAt = { play: 0, stop: 0 }, tmrTick = 0, wake = null
+  function tmrMsg(m) { $('tmrMsg').textContent = m || ''; if (m) document.querySelector('.tmr').open = true }
+  function wakeSync() {   // 틀기 예약 중에는 화면이 꺼지면 페이지가 멈추므로 화면을 켜 둔다 (지원 기기만)
+    if (!tmrAt.play) { if (wake) { wake.release().catch(function () {}); wake = null } return }
+    if (wake && !wake.released) return
+    if (navigator.wakeLock && !document.hidden) navigator.wakeLock.request('screen').then(function (w) {
+      if (tmrAt.play && (!wake || wake.released)) wake = w; else w.release()
+    }).catch(function () {})
+  }
+  function tmrDraw() {
+    ;['play', 'stop'].forEach(function (k) {
+      var row = $('tmrRow-' + k); row.hidden = !tmrAt[k]
+      if (!tmrAt[k]) return
+      var s = Math.max(0, Math.ceil((tmrAt[k] - Date.now()) / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60
+      row.firstChild.textContent = '⏰ ' + (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (x < 10 ? '0' : '') + x + (k === 'play' ? ' 뒤에 틀기' : ' 뒤에 끄기')
+    })
+  }
+  function tmrCheck() {
+    var now = Date.now()
+    var due = ['play', 'stop'].filter(function (k) { return tmrAt[k] && now >= tmrAt[k] }).sort(function (a, b) { return tmrAt[a] - tmrAt[b] })
+    due.forEach(function (k) {
+      tmrAt[k] = 0
+      if (k === 'stop') { audio.pause(); return }
+      if (!audio.paused) return
+      if (cur === -1) { var f = scope(); if (f.length) play(f[0]) } else hardResume()
+      setTimeout(function () { if (audio.paused && !tmrAt.play) tmrMsg('자동 재생이 안 됐어요. 재생 버튼을 눌러 주세요') }, 4000)
+    })
+    if (due.length) wakeSync()
+    if (!tmrAt.play && !tmrAt.stop) { clearInterval(tmrTick); tmrTick = 0 }
+    tmrDraw()
+  }
+  function tmrSet(k) {
+    var h = Number($('tmrH').value || 0), m = Number($('tmrM').value || 0), ms = (h * 60 + m) * 60000
+    if (!(h >= 0 && m >= 0 && ms > 0 && isFinite(ms))) { tmrMsg('시간을 1분 이상으로 넣어 주세요'); return }
+    if (k === 'play') {
+      if (cur === -1 && !scope().length) { tmrMsg('먼저 곡을 추가해 주세요'); return }
+      // 브라우저는 사용자가 누른 적 없는 재생을 막는다. 버튼을 누른 이 순간에 재생을 한 번 걸었다가 바로 멈춰서 허락을 받아 둔다.
+      if (audio.paused) {
+        if (cur === -1) play(scope()[0]); else resume()
+        audio.pause()
+      }
+    }
+    tmrAt[k] = Date.now() + ms
+    tmrMsg(k === 'play' ? '이 앱을 켜 두세요. 앱을 닫거나 화면을 잠그면 안 틀어질 수 있어요' : '')
+    if (!tmrTick) tmrTick = setInterval(tmrCheck, 500)
+    wakeSync(); tmrDraw()
+  }
+  $('tmrPlay').onclick = function () { tmrSet('play') }
+  $('tmrStop').onclick = function () { tmrSet('stop') }
+  ;['play', 'stop'].forEach(function (k) {
+    $('tmrRow-' + k).querySelector('button').onclick = function () { tmrAt[k] = 0; tmrMsg(''); wakeSync(); tmrCheck() }
+  })
+  audio.addEventListener('timeupdate', function () { if (tmrAt.stop) tmrCheck() })   // 화면이 꺼져 있어도 재생 중엔 이 이벤트가 온다
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { tmrCheck(); wakeSync() } })
 
   // ── 곡 추가/삭제 ──
   $('fileInput').addEventListener('change', function (e) {
