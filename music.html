@@ -1047,15 +1047,26 @@
 
   // ── 타이머: N시간 N분 뒤에 틀기 / 끄기 (각각 하나씩) ──
   // 남은 시간이 아니라 끝나는 시각을 저장한다: 브라우저가 백그라운드 타이머를 늦춰도 시간이 밀리지 않는다.
-  var tmrAt = { play: 0, stop: 0 }, tmrTick = 0, wake = null
-  function tmrMsg(m) { $('tmrMsg').textContent = m || ''; if (m) document.querySelector('.tmr').open = true }
-  function wakeSync() {   // 틀기 예약 중에는 화면이 꺼지면 페이지가 멈추므로 화면을 켜 둔다 (지원 기기만)
-    if (!tmrAt.play) { if (wake) { wake.release().catch(function () {}); wake = null } return }
-    if (wake && !wake.released) return
-    if (navigator.wakeLock && !document.hidden) navigator.wakeLock.request('screen').then(function (w) {
-      if (tmrAt.play && (!wake || wake.released)) wake = w; else w.release()
-    }).catch(function () {})
+  var tmrAt = { play: 0, stop: 0 }, tmrTick = 0
+  // 틀기 예약 중에는 소리 없는 오디오를 반복 재생한다. iOS는 화면이 꺼지면 페이지를 재우는데, 오디오가 재생 중이면 재우지 않기 때문.
+  var keep = document.createElement('audio')
+  keep.loop = true; keep.setAttribute('playsinline', '')
+  function silentUrl() {
+    var n = 8000 * 10, v = new DataView(new ArrayBuffer(44 + n * 2))
+    function str(o, t) { for (var i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)) }
+    str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true)
+    v.setUint32(24, 8000, true); v.setUint32(28, 16000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n * 2, true)
+    return URL.createObjectURL(new Blob([v.buffer], { type: 'audio/wav' }))
   }
+  function keepOn() {
+    if (!keep.src) keep.src = silentUrl()
+    if (!keep.paused) return
+    var p = keep.play()
+    if (p && p.catch) p.catch(function (e) { if (tmrAt.play && e && e.name !== 'AbortError') tmrMsg('이 기기에서는 화면을 끄면 안 틀어질 수 있어요') })
+  }
+  keep.addEventListener('timeupdate', function () { if (tmrAt.play || tmrAt.stop) tmrCheck() })
+  audio.addEventListener('playing', function () { if (!tmrAt.play) keep.pause() })   // 노래가 실제로 나오기 시작한 뒤에 무음을 끈다
+  function tmrMsg(m) { $('tmrMsg').textContent = m || ''; if (m) document.querySelector('.tmr').open = true }
   function tmrDraw() {
     ;['play', 'stop'].forEach(function (k) {
       var row = $('tmrRow-' + k); row.hidden = !tmrAt[k]
@@ -1070,11 +1081,10 @@
     due.forEach(function (k) {
       tmrAt[k] = 0
       if (k === 'stop') { audio.pause(); return }
-      if (!audio.paused) return
+      if (!audio.paused) { keep.pause(); return }
       if (cur === -1) { var f = scope(); if (f.length) play(f[0]) } else hardResume()
-      setTimeout(function () { if (audio.paused && !tmrAt.play) tmrMsg('자동 재생이 안 됐어요. 재생 버튼을 눌러 주세요') }, 4000)
+      setTimeout(function () { if (!tmrAt.play) keep.pause(); if (audio.paused && !tmrAt.play) tmrMsg('자동 재생이 안 됐어요. 재생 버튼을 눌러 주세요') }, 4000)
     })
-    if (due.length) wakeSync()
     if (!tmrAt.play && !tmrAt.stop) { clearInterval(tmrTick); tmrTick = 0 }
     tmrDraw()
   }
@@ -1088,19 +1098,20 @@
         if (cur === -1) play(scope()[0]); else resume()
         audio.pause()
       }
+      keepOn()
     }
     tmrAt[k] = Date.now() + ms
-    tmrMsg(k === 'play' ? '이 앱을 켜 두세요. 앱을 닫거나 화면을 잠그면 안 틀어질 수 있어요' : '')
+    tmrMsg(k === 'play' ? '화면은 꺼도 돼요. 앱을 완전히 닫지만 마세요' : '')
     if (!tmrTick) tmrTick = setInterval(tmrCheck, 500)
-    wakeSync(); tmrDraw()
+    tmrDraw()
   }
   $('tmrPlay').onclick = function () { tmrSet('play') }
   $('tmrStop').onclick = function () { tmrSet('stop') }
   ;['play', 'stop'].forEach(function (k) {
-    $('tmrRow-' + k).querySelector('button').onclick = function () { tmrAt[k] = 0; tmrMsg(''); wakeSync(); tmrCheck() }
+    $('tmrRow-' + k).querySelector('button').onclick = function () { tmrAt[k] = 0; if (k === 'play') keep.pause(); tmrMsg(''); tmrCheck() }
   })
   audio.addEventListener('timeupdate', function () { if (tmrAt.stop) tmrCheck() })   // 화면이 꺼져 있어도 재생 중엔 이 이벤트가 온다
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) { tmrCheck(); wakeSync() } })
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) tmrCheck() })
 
   // ── 곡 추가/삭제 ──
   $('fileInput').addEventListener('change', function (e) {
